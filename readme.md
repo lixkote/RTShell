@@ -30,6 +30,9 @@ A: Its not a WPF-based recreation like DirectStart was, it is the real deal bein
 **Q: Does it support metro and live tiles now?**
 A: YES. Its 1:1 exactly as functional as the real Windows RT Update 3 / Windows 10 Technical Preview start menu.
 
+**Q: Will you add windowed metro apps/any other 10TP feature?**
+A: Atleast for now, **no**. The scope of this project is to port Windows RT Update 3 to normal 8.1. Nothing more, nothing less.
+
 ## Credits:
 - reprety, allieistyping, [amrsatrio](https://github.com/Amrsatrio) for the original windhawk start menu port code the start menu module was based upon, and for help with other things :)
 - Microsoft for Windows RT Update 3
