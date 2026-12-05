@@ -19,6 +19,13 @@ For all changes see: https://betawiki.net/wiki/Windows_8.1_build_9600.18009
 ## Questions?
 Join my projects [Discord Server](https://discord.gg/rMwqmtktxC).
 
+## Building:
+You'll need 
+- vs2019 (community will do)
+1. Clone the repo
+2. Run build.cmd
+3. Done
+
 ## Installation:
 Download & run ``rtshell-setup.exe``, then follow the wizard.
 
