@@ -1,0 +1,70 @@
+# x86: module<TAB>name<TAB>decorated symbol  # real calling convention (ltcg fastcalled some)
+explorer.exe	CPearl::DisplayStartMenu	?DisplayStartMenu@CPearl@@QAEXXZ	# RT_THISCALL
+explorer.exe	CPearl::Initialize	?Initialize@CPearl@@QAEJPAUHWND__@@PAUIStartButtonSite@@@Z	# RT_THISCALL
+explorer.exe	CPearl::CloseStartMenu	?CloseStartMenu@CPearl@@QAEXXZ	# RT_THISCALL
+explorer.exe	CPearl::IsStartMenuOpen	?IsStartMenuOpen@CPearl@@QAE_NXZ	# RT_THISCALL
+explorer.exe	CDesktopHost::_InitializeSearchPane	?_InitializeSearchPane@CDesktopHost@@AAEJXZ	# RT_THISCALL
+explorer.exe	CDesktopHost::_Create	?_Create@CDesktopHost@@AAEPAUHWND__@@XZ	# RT_THISCALL
+explorer.exe	CPearl::BuildStartMenu	?BuildStartMenu@CPearl@@QAEXXZ	# RT_THISCALL
+explorer.exe	CPearl::ShowStartPage	?ShowStartPage@CPearl@@QAEJXZ	# RT_THISCALL
+explorer.exe	DesktopV2_Create	_DesktopV2_Create@20	# RT_FASTCALL (symbol: __stdcall)
+explorer.exe	CTray::v_WndProc	?v_WndProc@CTray@@MAEJPAUHWND__@@IIJ@Z	# RT_THISCALL
+explorer.exe	CDesktopHost::_AddWin32Controls	?_AddWin32Controls@CDesktopHost@@AAEHXZ	# RT_THISCALL
+explorer.exe	CPearl::UpdateTheme	?UpdateTheme@CPearl@@QAEJXZ	# RT_THISCALL
+explorer.exe	CDesktopHost::_AcquireSearchServices	?_AcquireSearchServices@CDesktopHost@@AAEJABU_GUID@@PAPAX@Z	# RT_THISCALL
+explorer.exe	DesktopV2_Build	_DesktopV2_Build@8	# RT_FASTCALL (symbol: __stdcall)
+explorer.exe	CPearl::OnStartMenuShownOnPearl	?OnStartMenuShownOnPearl@CPearl@@QAEX_NPAPAUHWND__@@@Z	# RT_THISCALL
+explorer.exe	CPearl::DestroyStartMenu	?DestroyStartMenu@CPearl@@QAEXXZ	# RT_THISCALL
+authui.dll	CreateWicImageTile	?CreateWicImageTile@@YGJPBGIPAPAVElement@DirectUI@@@Z	# RT_FASTCALL (symbol: __stdcall)
+authui.dll	ConvertWICBitmapToHBITMAP	?ConvertWICBitmapToHBITMAP@@YGJPAUIWICImagingFactory@@PAUIWICBitmapSource@@PAPAUHBITMAP__@@@Z	# RT_STDCALL
+authui.dll	CLogonUsertileElement::Configure	?Configure@CLogonUsertileElement@@QAEJPAVDUIXmlParser@DirectUI@@PAVElement@3@1PAVSelector@3@ABU_GUID@@_N@Z	# RT_THISCALL
+usercpl.dll	CreateWicImageTile	?CreateWicImageTile@@YGJPBGIPAPAVElement@DirectUI@@@Z	# RT_FASTCALL (symbol: __stdcall)
+usercpl.dll	ConvertWICBitmapToHBITMAP	?ConvertWICBitmapToHBITMAP@@YGJPAUIWICImagingFactory@@PAUIWICBitmapSource@@PAPAUHBITMAP__@@@Z	# RT_STDCALL
+explorer.exe	CStartMenuGridPane::CreatePane	?CreatePane@CStartMenuGridPane@@UAGJHHHHHPAUHWND__@@@Z	# RT_STDCALL
+explorer.exe	CPearl::_UpdateState	?_UpdateState@CPearl@@AAEJW4PEARL_VISUAL_DISPLAY_STATE@@_N@Z	# RT_THISCALL
+explorer.exe	CPearl::_IsBottomCornerPosition	?_IsBottomCornerPosition@CPearl@@ABE_NXZ	# RT_THISCALL
+explorer.exe	CDesktopHost::_IsDialogMessage	?_IsDialogMessage@CDesktopHost@@AAEHPAUtagMSG@@@Z	# RT_THISCALL
+explorer.exe	CDesktopHost::_FilterMouseHover	?_FilterMouseHover@CDesktopHost@@AAEHPAUtagMSG@@PAUHWND__@@@Z	# RT_THISCALL
+explorer.exe	CDesktopHost::_FilterMouseMove	?_FilterMouseMove@CDesktopHost@@AAEHPAUtagMSG@@PAUHWND__@@@Z	# RT_THISCALL
+explorer.exe	ByUsageUI::HandleHover	?HandleHover@ByUsageUI@@EAEJPAVPaneItem@@H@Z	# RT_THISCALL
+explorer.exe	CPearl::IsMenuMessage	?IsMenuMessage@CPearl@@UAGJPAUtagMSG@@@Z	# RT_STDCALL
+explorer.exe	Features::IsFeatureEnabled	?IsFeatureEnabled@Features@Shell@Internal@Windows@@YG_NW4Feature@1234@@Z	# RT_STDCALL
+explorer.exe	CDesktopHost::_SetFocusToStartButton	?_SetFocusToStartButton@CDesktopHost@@AAEXXZ	# RT_THISCALL
+twinui.dll	CImmersiveUpdateNotificationDialog::ShowNotification	?ShowNotification@CImmersiveUpdateNotificationDialog@@UAGJXZ	# RT_STDCALL
+twinui.dll	CImmersiveUpdateNotificationDialog::_s_OpenSystemKBKey	?_s_OpenSystemKBKey@CImmersiveUpdateNotificationDialog@@CGJPAPAUHKEY__@@PAPAG@Z	# RT_FASTCALL (symbol: __stdcall)
+twinui.dll	CImmersiveUpdateNotificationDialog::_s_LoadRegistryResourceString	?_s_LoadRegistryResourceString@CImmersiveUpdateNotificationDialog@@CGJPAUHKEY__@@_NPBGPAPAG@Z	# RT_FASTCALL (symbol: __stdcall)
+twinui.dll	CImmersiveUpdateNotificationDialog::_s_LogToastActionResult	?_s_LogToastActionResult@CImmersiveUpdateNotificationDialog@@CGXW4SystemToastPromptResult@@@Z	# RT_FASTCALL (symbol: __stdcall)
+twinui.dll	CreateWicImageTile	?CreateWicImageTile@@YGJPBGIPAPAVElement@DirectUI@@@Z	# RT_FASTCALL (symbol: __stdcall)
+twinui.dll	ConvertWICBitmapToHBITMAP	?ConvertWICBitmapToHBITMAP@@YGJPAUIWICImagingFactory@@PAUIWICBitmapSource@@PAPAUHBITMAP__@@@Z	# RT_STDCALL
+twinui.dll	UserTileFlyout::_SetUserTileImage	?_SetUserTileImage@UserTileFlyout@@AAEXPAVElement@DirectUI@@@Z	# RT_THISCALL
+twinui.dll	CImmersiveColor::GetColor	?GetColor@CImmersiveColor@@SGKW4IMMERSIVE_COLOR_TYPE@@@Z	# RT_STDCALL
+twinui.dll	CPearlResourceManager::_s_LoadOptionallyColorizedImage	?s_LoadOptionallyColorizedImage@CPearlResourceManager@@CGJUPEARL_LAYER_RENDER_DATA@@_NPAPAUHBITMAP__@@@Z	# RT_FASTCALL (symbol: __stdcall)
+twinui.dll	CAnimatedPearlContentVisual::_RepaintInternal	?_RepaintInternal@CAnimatedPearlContentVisual@@AAEJPAUHDC__@@W4PearlVisualRenderTarget@@ABUPEARL_LAYER_RENDER_DATA@@@Z	# RT_THISCALL
+twinui.dll	CPearlResourceManager::_UpdateLayerVisibility	?_UpdateLayerVisibility@CPearlResourceManager@@AAEXXZ	# RT_THISCALL
+twinui.dll	CImmersiveLauncher::ShowStartView	?ShowStartView@CImmersiveLauncher@@UAGJW4IMMERSIVELAUNCHERSHOWMETHOD@@W4IMMERSIVELAUNCHERSHOWFLAGS@@@Z	# RT_STDCALL
+twinui.dll	CHostElement::Create	?Create@CHostElement@@SGJPAVCImmersiveLauncherApps@@_NIPAUIUnknown@@PAPAV1@@Z	# RT_FASTCALL (symbol: __stdcall)
+twinui.dll	CLiveTileDataProvider::SubscribeToTiles	?SubscribeToTiles@CLiveTileDataProvider@@UAGJIPBUTILE_SUBSCRIPTION_REQUEST@@PAUITileRenderingDataSink@@W4TILE_SUBSCRIPTION_OPTIONS@@@Z	# RT_STDCALL
+twinui.dll	CImmersiveSystemTile::_Initialize	?_Initialize@CImmersiveSystemTile@@AAEJXZ	# RT_THISCALL
+twinui.dll	CSystemTileElement::AdjustNameBaselineLinespacing	?AdjustNameBaselineLinespacing@CSystemTileElement@@QAEXXZ	# RT_THISCALL
+twinui.dll	CLauncherSettings::GetScaleFactorForPart	?GetScaleFactorForPart@CLauncherSettings@@QAE?AW4DEVICE_SCALE_FACTOR@@W4ScalablePart@@@Z	# RT_THISCALL
+twinui.dll	g_launcherSettings	?g_launcherSettings@@3VCLauncherSettings@@A	# data
+twinui.dll	UserTile::OnPropertyChanged	?OnPropertyChanged@UserTile@@MAEXPBUPropertyInfo@DirectUI@@HPAVValue@3@1@Z	# RT_THISCALL
+twinui.dll	UserTile::s_UserTileChangeCallback	?s_UserTileChangeCallback@UserTile@@CGXPAX@Z	# RT_STDCALL
+twinui.dll	CTileView::OnHostVisibleChanged	?OnHostVisibleChanged@CTileView@@UAGJ_N@Z	# RT_STDCALL
+twinui.dll	CLiveTileDataProvider::UpdateTile	?UpdateTile@CLiveTileDataProvider@@UAGJPAUIShellItem@@PBW4TILE_LAYOUT_SIZE@@@Z	# RT_STDCALL
+twinui.dll	CLiveTileDataProvider::UpdateTileForTickle	?UpdateTileForTickle@CLiveTileDataProvider@@UAGJPBG@Z	# RT_STDCALL
+twinui.dll	CLiveTileDataProvider::ThawTickleTile	?ThawTickleTile@CLiveTileDataProvider@@UAGJPBG@Z	# RT_STDCALL
+twinui.dll	CLiveTileDataProvider::GetNextTickleNotificationState	?GetNextTickleNotificationState@CLiveTileDataProvider@@UAGJPBGPAW4TICKLE_NEXT_NOTIFICATION_STATE@@@Z	# RT_STDCALL
+twinui.dll	CTileView::TickleTile	?TickleTile@CTileView@@UAGJPBG@Z	# RT_STDCALL
+twinui.dll	CTileView::OnAutoAnimateTiles	?OnAutoAnimateTiles@CTileView@@UAGJXZ	# RT_STDCALL
+twinui.dll	CTileView::AreAnimatableTilesPresent	?AreAnimatableTilesPresent@CTileView@@UAG_N_N@Z	# RT_STDCALL
+twinui.dll	CTickle::OnAutoAnimateTiles	?OnAutoAnimateTiles@CTickle@@QAEJXZ	# RT_THISCALL
+twinui.dll	CTickle::SetGridTileAnimationFlags	?SetGridTileAnimationFlags@CTickle@@QAEJW4GRID_TILE_ANIMATION_STATE@@_N@Z	# RT_THISCALL
+twinui.dll	CTickle::_IsAnimatableTile	?_IsAnimatableTile@CTickle@@AAEJIPA_N@Z	# RT_THISCALL
+twinui.dll	CTileItem::IsTickleEnabledForCurrentSize	?IsTickleEnabledForCurrentSize@CTileItem@@UAG_NXZ	# RT_STDCALL
+twinui.dll	CTileSubscriptionMap::GetItemFromString	?GetItemFromString@CTileSubscriptionMap@@QAEJPBGPAPAUITileItem@@@Z	# RT_THISCALL
+twinui.dll	CLiveTileDataProvider::SetResourceSelectors	?SetResourceSelectors@CLiveTileDataProvider@@UAGJW4DEVICE_SCALE_FACTOR@@W4TILE_THEME_SELECTOR@@@Z	# RT_STDCALL
+twinui.dll	CSwitchModeView::UpdatePearlInfo	?UpdatePearlInfo@CSwitchModeView@@UAGJHPBUPEARL_VISUAL_PROPERTIES@@@Z	# RT_STDCALL
+twinui.dll	CSwitchList::_PositionWindow	?_PositionWindow@CSwitchList@@AAEXPBUPEARL_VISUAL_PROPERTIES@@@Z	# RT_THISCALL
+twinui.dll	CSwitchList::IsTaskbarVisible	?IsTaskbarVisible@CSwitchList@@UAG_NXZ	# RT_STDCALL
+twinui.dll	CLauncherSwitchListItem::SetDesktopPearlProperties	?SetDesktopPearlProperties@CLauncherSwitchListItem@@UAGXPBUPEARL_VISUAL_PROPERTIES@@@Z	# RT_STDCALL

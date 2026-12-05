@@ -1,0 +1,34 @@
+#include <windows.h>
+#include "rtshell_version.h"
+
+// asInvoker so --watch runs at logon w/o uac
+1 RT_MANIFEST "rtshell.manifest"
+
+// icon
+1 ICON "..\\res\\RTShell.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    RTSHELL_VER_MAJOR,RTSHELL_VER_MINOR,RTSHELL_VER_PATCH,0
+ PRODUCTVERSION RTSHELL_VER_MAJOR,RTSHELL_VER_MINOR,RTSHELL_VER_PATCH,0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "RTShell by lixkote"
+            VALUE "FileDescription",  "RTShell agent"
+            VALUE "FileVersion",      RTSHELL_VERSION_STR
+            VALUE "InternalName",     "rtshell"
+            VALUE "OriginalFilename", "rtshell.exe"
+            VALUE "ProductName",      "RTShell"
+            VALUE "ProductVersion",   RTSHELL_VERSION_STR
+            VALUE "Comments",         "Brings RT Update 3 features to normal x64/86 8.1. Not affilated with microslop."
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

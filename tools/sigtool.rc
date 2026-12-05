@@ -1,0 +1,4 @@
+#include <windows.h>
+
+// icon
+1 ICON "..\\res\\RTShell.ico"

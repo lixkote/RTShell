@@ -1,0 +1,39 @@
+# build stuff
+/build/
+build/
+build-ninja/
+out/
+.vs/
+CMakeUserPresets.json
+*.obj
+*.exe
+*.dll
+*.lib
+*.pdb
+*.ilk
+*.exp
+
+# windows files from the iso/kb, dont commit (rvamap.txt is fine, its just offsets)
+*.msu
+*.cab
+*.wim
+*.esd
+*.iso
+*.msstyles
+*.mui
+Windows.UI.Search.*
+wincorlib.dll
+twinui.*
+explorer.exe
+authui.*
+usercpl.*
+
+# saved installers have the extracted files inside
+RTShell-private-setup.exe
+*-private-setup.exe
+RTShell-setup-filesintegrated*.exe
+
+# rva map dump leftovers
+dumps/
+modinfo.tsv
+*.tsv.tmp

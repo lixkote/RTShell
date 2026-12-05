@@ -1,0 +1,86 @@
+# module<TAB>name<TAB>mangled symbol
+
+# explorer.exe : Start menu (CPearl) + search host (CDesktopHost)
+explorer.exe	CPearl::Initialize	?Initialize@CPearl@@QEAAJPEAUHWND__@@PEAUIStartButtonSite@@@Z
+explorer.exe	CPearl::BuildStartMenu	?BuildStartMenu@CPearl@@QEAAXXZ
+explorer.exe	CPearl::DisplayStartMenu	?DisplayStartMenu@CPearl@@QEAAXXZ
+explorer.exe	CPearl::ShowStartPage	?ShowStartPage@CPearl@@QEAAJXZ
+explorer.exe	CPearl::CloseStartMenu	?CloseStartMenu@CPearl@@QEAAXXZ
+explorer.exe	CPearl::DestroyStartMenu	?DestroyStartMenu@CPearl@@QEAAXXZ
+explorer.exe	CPearl::UpdateTheme	?UpdateTheme@CPearl@@QEAAJXZ
+explorer.exe	CTray::v_WndProc	?v_WndProc@CTray@@MEAA_JPEAUHWND__@@I_K_J@Z
+explorer.exe	DesktopV2_Create	DesktopV2_Create
+explorer.exe	DesktopV2_Build	DesktopV2_Build
+explorer.exe	CDesktopHost::_Create	?_Create@CDesktopHost@@AEAAPEAUHWND__@@XZ
+explorer.exe	CDesktopHost::_InitializeSearchPane	?_InitializeSearchPane@CDesktopHost@@AEAAJXZ
+explorer.exe	CDesktopHost::_AcquireSearchServices	?_AcquireSearchServices@CDesktopHost@@AEAAJAEBU_GUID@@PEAPEAX@Z
+explorer.exe	CDesktopHost::_AddWin32Controls	?_AddWin32Controls@CDesktopHost@@AEAAHXZ
+
+# authui.dll : circular logon tiles + hover border
+authui.dll	CreateWicImageTile	?CreateWicImageTile@@YAJPEBGIPEAPEAVElement@DirectUI@@@Z
+authui.dll	ConvertWICBitmapToHBITMAP	?ConvertWICBitmapToHBITMAP@@YAJPEAUIWICImagingFactory@@PEAUIWICBitmapSource@@PEAPEAUHBITMAP__@@@Z
+authui.dll	CLogonUsertileElement::Configure	?Configure@CLogonUsertileElement@@QEAAJPEAVDUIXmlParser@DirectUI@@PEAVElement@3@1PEAVSelector@3@AEBU_GUID@@_N@Z
+
+# usercpl.dll : circular pictures in User Accounts
+usercpl.dll	CreateWicImageTile	?CreateWicImageTile@@YAJPEBGIPEAPEAVElement@DirectUI@@@Z
+usercpl.dll	ConvertWICBitmapToHBITMAP	?ConvertWICBitmapToHBITMAP@@YAJPEAUIWICImagingFactory@@PEAUIWICBitmapSource@@PEAPEAUHBITMAP__@@@Z
+
+# twinui.dll : notification, circular tiles, pearl colorization, launcher
+twinui.dll	CImmersiveUpdateNotificationDialog::ShowNotification	?ShowNotification@CImmersiveUpdateNotificationDialog@@UEAAJXZ
+twinui.dll	CImmersiveUpdateNotificationDialog::_s_OpenSystemKBKey	?_s_OpenSystemKBKey@CImmersiveUpdateNotificationDialog@@CAJPEAPEAUHKEY__@@PEAPEAG@Z
+twinui.dll	CImmersiveUpdateNotificationDialog::_s_LoadRegistryResourceString	?_s_LoadRegistryResourceString@CImmersiveUpdateNotificationDialog@@CAJPEAUHKEY__@@_NPEBGPEAPEAG@Z
+twinui.dll	CImmersiveUpdateNotificationDialog::_s_LogToastActionResult	?_s_LogToastActionResult@CImmersiveUpdateNotificationDialog@@CAXW4SystemToastPromptResult@@@Z
+twinui.dll	CreateWicImageTile	?CreateWicImageTile@@YAJPEBGIPEAPEAVElement@DirectUI@@@Z
+twinui.dll	ConvertWICBitmapToHBITMAP	?ConvertWICBitmapToHBITMAP@@YAJPEAUIWICImagingFactory@@PEAUIWICBitmapSource@@PEAPEAUHBITMAP__@@@Z
+twinui.dll	UserTileFlyout::_SetUserTileImage	?_SetUserTileImage@UserTileFlyout@@AEAAXPEAVElement@DirectUI@@@Z
+twinui.dll	CImmersiveColor::GetColor	?GetColor@CImmersiveColor@@SAKW4IMMERSIVE_COLOR_TYPE@@@Z
+twinui.dll	CPearlResourceManager::_s_LoadOptionallyColorizedImage	?s_LoadOptionallyColorizedImage@CPearlResourceManager@@CAJUPEARL_LAYER_RENDER_DATA@@_NPEAPEAUHBITMAP__@@@Z
+twinui.dll	CAnimatedPearlContentVisual::_RepaintInternal	?_RepaintInternal@CAnimatedPearlContentVisual@@AEAAJPEAUHDC__@@W4PearlVisualRenderTarget@@AEBUPEARL_LAYER_RENDER_DATA@@@Z
+twinui.dll	CPearlResourceManager::_UpdateLayerVisibility	?_UpdateLayerVisibility@CPearlResourceManager@@AEAAXXZ
+twinui.dll	CImmersiveLauncher::ShowStartView	?ShowStartView@CImmersiveLauncher@@UEAAJW4IMMERSIVELAUNCHERSHOWMETHOD@@W4IMMERSIVELAUNCHERSHOWFLAGS@@@Z
+twinui.dll	CHostElement::Create	?Create@CHostElement@@SAJPEAVCImmersiveLauncherApps@@_NIPEAUIUnknown@@PEAPEAV1@@Z
+
+# explorer.exe : Start menu open-state tracking
+explorer.exe	CPearl::IsStartMenuOpen	?IsStartMenuOpen@CPearl@@QEAA_NXZ
+explorer.exe	CPearl::OnStartMenuShownOnPearl	?OnStartMenuShownOnPearl@CPearl@@QEAAX_NPEAPEAUHWND__@@@Z
+
+# functional hooks from the wh mod (tiles / header scaling / pearl state)
+explorer.exe	CStartMenuGridPane::CreatePane	?CreatePane@CStartMenuGridPane@@UEAAJHHHHHPEAUHWND__@@@Z
+explorer.exe	CPearl::_UpdateState	?_UpdateState@CPearl@@AEAAJW4PEARL_VISUAL_DISPLAY_STATE@@_N@Z
+explorer.exe	CPearl::_IsBottomCornerPosition	?_IsBottomCornerPosition@CPearl@@AEBA_NXZ
+explorer.exe	CDesktopHost::_IsDialogMessage	?_IsDialogMessage@CDesktopHost@@AEAAHPEAUtagMSG@@@Z
+explorer.exe	CDesktopHost::_FilterMouseHover	?_FilterMouseHover@CDesktopHost@@AEAAHPEAUtagMSG@@PEAUHWND__@@@Z
+explorer.exe	CDesktopHost::_FilterMouseMove	?_FilterMouseMove@CDesktopHost@@AEAAHPEAUtagMSG@@PEAUHWND__@@@Z
+explorer.exe	ByUsageUI::HandleHover	?HandleHover@ByUsageUI@@EEAAJPEAVPaneItem@@H@Z
+explorer.exe	CPearl::IsMenuMessage	?IsMenuMessage@CPearl@@UEAAJPEAUtagMSG@@@Z
+explorer.exe	Features::IsFeatureEnabled	?IsFeatureEnabled@Features@Shell@Internal@Windows@@YA_NW4Feature@1234@@Z
+explorer.exe	CDesktopHost::_SetFocusToStartButton	?_SetFocusToStartButton@CDesktopHost@@AEAAXXZ
+twinui.dll	CLiveTileDataProvider::SubscribeToTiles	?SubscribeToTiles@CLiveTileDataProvider@@UEAAJIPEBUTILE_SUBSCRIPTION_REQUEST@@PEAUITileRenderingDataSink@@W4TILE_SUBSCRIPTION_OPTIONS@@@Z
+twinui.dll	CImmersiveSystemTile::_Initialize	?_Initialize@CImmersiveSystemTile@@AEAAJXZ
+twinui.dll	CSystemTileElement::AdjustNameBaselineLinespacing	?AdjustNameBaselineLinespacing@CSystemTileElement@@QEAAXXZ
+twinui.dll	CLauncherSettings::GetScaleFactorForPart	?GetScaleFactorForPart@CLauncherSettings@@QEAA?AW4DEVICE_SCALE_FACTOR@@W4ScalablePart@@@Z
+twinui.dll	g_launcherSettings	?g_launcherSettings@@3VCLauncherSettings@@A
+twinui.dll	UserTile::OnPropertyChanged	?OnPropertyChanged@UserTile@@MEAAXPEBUPropertyInfo@DirectUI@@HPEAVValue@3@1@Z
+twinui.dll	UserTile::s_UserTileChangeCallback	?s_UserTileChangeCallback@UserTile@@CAXPEAX@Z
+
+# twinui.dll : live tiles in the menu - diagnostics (Logging=1 only)
+twinui.dll	CTileView::OnHostVisibleChanged	?OnHostVisibleChanged@CTileView@@UEAAJ_N@Z
+twinui.dll	CLiveTileDataProvider::UpdateTile	?UpdateTile@CLiveTileDataProvider@@UEAAJPEAUIShellItem@@PEBW4TILE_LAYOUT_SIZE@@@Z
+twinui.dll	CLiveTileDataProvider::UpdateTileForTickle	?UpdateTileForTickle@CLiveTileDataProvider@@UEAAJPEBG@Z
+twinui.dll	CLiveTileDataProvider::ThawTickleTile	?ThawTickleTile@CLiveTileDataProvider@@UEAAJPEBG@Z
+twinui.dll	CLiveTileDataProvider::GetNextTickleNotificationState	?GetNextTickleNotificationState@CLiveTileDataProvider@@UEAAJPEBGPEAW4TICKLE_NEXT_NOTIFICATION_STATE@@@Z
+twinui.dll	CTileView::TickleTile	?TickleTile@CTileView@@UEAAJPEBG@Z
+twinui.dll	CTileView::OnAutoAnimateTiles	?OnAutoAnimateTiles@CTileView@@UEAAJXZ
+twinui.dll	CTileView::AreAnimatableTilesPresent	?AreAnimatableTilesPresent@CTileView@@UEAA_N_N@Z
+twinui.dll	CTickle::OnAutoAnimateTiles	?OnAutoAnimateTiles@CTickle@@QEAAJXZ
+twinui.dll	CTickle::SetGridTileAnimationFlags	?SetGridTileAnimationFlags@CTickle@@QEAAJW4GRID_TILE_ANIMATION_STATE@@_N@Z
+twinui.dll	CTickle::_IsAnimatableTile	?_IsAnimatableTile@CTickle@@AEAAJIPEA_N@Z
+twinui.dll	CTileItem::IsTickleEnabledForCurrentSize	?IsTickleEnabledForCurrentSize@CTileItem@@UEAA_NXZ
+twinui.dll	CTileSubscriptionMap::GetItemFromString	?GetItemFromString@CTileSubscriptionMap@@QEAAJPEBGPEAPEAUITileItem@@@Z
+twinui.dll	CLiveTileDataProvider::SetResourceSelectors	?SetResourceSelectors@CLiveTileDataProvider@@UEAAJW4DEVICE_SCALE_FACTOR@@W4TILE_THEME_SELECTOR@@@Z
+
+# twinui.dll : Start tip / switch list ("is the pearl there") - RT adds || IsStartMenuEnabled()
+twinui.dll	CSwitchModeView::UpdatePearlInfo	?UpdatePearlInfo@CSwitchModeView@@UEAAJHPEBUPEARL_VISUAL_PROPERTIES@@@Z
+twinui.dll	CSwitchList::_PositionWindow	?_PositionWindow@CSwitchList@@AEAAXPEBUPEARL_VISUAL_PROPERTIES@@@Z
+twinui.dll	CSwitchList::IsTaskbarVisible	?IsTaskbarVisible@CSwitchList@@UEAA_NXZ
+twinui.dll	CLauncherSwitchListItem::SetDesktopPearlProperties	?SetDesktopPearlProperties@CLauncherSwitchListItem@@UEAAXPEBUPEARL_VISUAL_PROPERTIES@@@Z

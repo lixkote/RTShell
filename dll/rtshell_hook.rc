@@ -1,0 +1,35 @@
+#include <windows.h>
+#include "rtshell_version.h"
+
+// rva map
+#ifdef RTSHELL_X86
+RVAMAP RCDATA "rvamap-x86.txt"
+#else
+RVAMAP RCDATA "rvamap.txt"
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    RTSHELL_VER_MAJOR,RTSHELL_VER_MINOR,RTSHELL_VER_PATCH,0
+ PRODUCTVERSION RTSHELL_VER_MAJOR,RTSHELL_VER_MINOR,RTSHELL_VER_PATCH,0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_DLL
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "RTShell by lixkote"
+            VALUE "FileDescription",  "RTShell injected payload"
+            VALUE "FileVersion",      RTSHELL_VERSION_STR
+            VALUE "InternalName",     "rtshell_hook"
+            VALUE "OriginalFilename", "rtshell_hook.dll"
+            VALUE "ProductName",      "RTShell"
+            VALUE "ProductVersion",   RTSHELL_VERSION_STR
+            VALUE "Comments",         "Brings RT Update 3 features to normal x64/86 8.1. Not affilated with microslop."
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
