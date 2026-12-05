@@ -12,7 +12,7 @@
 For all changes see: https://betawiki.net/wiki/Windows_8.1_build_9600.18009
 
 ## Requirements:
-- Windows 8.1 x64 
+- Windows 8.1/Server 2012 R2 64-bit/32-bit
 - KB3138602, KB3184143, KB4054519 updates installed
 - Twinui.dll version 6.3.9600.18819 and explorer.exe version 6.3.9600.18460
 
