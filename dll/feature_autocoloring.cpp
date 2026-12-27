@@ -196,7 +196,7 @@ bool CountColors(const wchar_t* path, ColorBucket* out, UINT* total)
         hr = w && h ? wic->CreateBitmapScaler(&scaler) : E_FAIL;
     }
     if (SUCCEEDED(hr))
-        hr = scaler->Initialize(frame, w, h, WICBitmapInterpolationModeFant);
+        hr = scaler->Initialize(frame, w, h, WICBitmapInterpolationModeLinear);  // not fant, near colours swap places with it
     if (SUCCEEDED(hr))
         hr = wic->CreateFormatConverter(&conv);
     if (SUCCEEDED(hr))
@@ -235,10 +235,10 @@ bool CountColors(const wchar_t* path, ColorBucket* out, UINT* total)
 COLORREF PickMenuBase(const ColorBucket* all, UINT total)
 {
     std::vector<const ColorBucket*> v;
-    for (int i = 0; i < kBuckets; i++)
+    for (int i = kBuckets - 1; i >= 0; i--)  // same score = the higher one goes first
         if (all[i].n)
             v.push_back(&all[i]);
-    std::sort(v.begin(), v.end(), [&](const ColorBucket* a, const ColorBucket* b) {
+    std::stable_sort(v.begin(), v.end(), [&](const ColorBucket* a, const ColorBucket* b) {
         const bool A = MulDiv(a->n, 100, total) >= 1, B = MulDiv(b->n, 100, total) >= 1;
         if (A != B)
             return A;
