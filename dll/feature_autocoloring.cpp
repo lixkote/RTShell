@@ -6,7 +6,10 @@
 
 #include <dwmapi.h>
 #include <shlwapi.h>  
+#include <algorithm>
 #include <string>
+#include <vector>
+#include <wincodec.h>
 
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "shlwapi.lib")
@@ -137,19 +140,197 @@ void ReloadImmersiveColors()
 bool g_snap = false;   // legacy winaero cs mode: nearest of the 341 start colors
 bool g_accent = true;  // also set the accent color
 
-// 1:1 what rt's themecpl.dll (17904, +0x2F900) does in menu mode after the window colour changes:
-// menu = window colour with lightness capped at 35%, accent = menu with lightness +15% (wrapping at 240),
-// hue and saturation kept as they are (so grey stays grey)
-void RtColorsFromWindow(DWORD window, COLORREF* accent, COLORREF* menu)
+// 1:1 what rt's themecpl.dll (17904, +0x2F900) and shell32 do in menu mode: menu = the colour with lightness
+// capped at 35%, accent = menu with lightness +15% (wrapping at 240), hue and saturation kept as they are
+void RtColorsFrom(COLORREF c, COLORREF* accent, COLORREF* menu)
 {
-    const COLORREF w = RGB((window >> 16) & 0xFF, (window >> 8) & 0xFF, window & 0xFF);
     WORD h = 0, l = 0, s = 0;
-    ColorRGBToHLS(w, &h, &l, &s);
+    ColorRGBToHLS(c, &h, &l, &s);
     if (MulDiv(l, 100, 240) > 35)
         l = (WORD)MulDiv(35, 240, 100);
     *menu = ColorHLSToRGB(h, l, s);
     ColorRGBToHLS(*menu, &h, &l, &s);
     *accent = ColorHLSToRGB(h, (WORD)((l + MulDiv(15, 240, 100)) % 240), s);
+}
+
+// rt's own wallpaper colour, 1:1 from its shell32 (17958: histogram +0xEDA70, pick +0x2DC090). it doesnt use the
+// window colour, that one gets its saturation clamped to 0.5-0.7 so the menu came out duller
+struct ColorBucket
+{
+    double r, g, b;
+    UINT n;
+    bool ok;
+    COLORREF Avg() const { return n ? RGB((BYTE)(r / n), (BYTE)(g / n), (BYTE)(b / n)) : 0; }
+    int Chroma() const
+    {
+        const COLORREF c = Avg();
+        const int x = GetRValue(c), y = GetGValue(c), z = GetBValue(c);
+        return std::max(x, std::max(y, z)) - std::min(x, std::min(y, z));
+    }
+};
+const int kBuckets = 4 * 4 * 4;
+
+// picture squeezed to 256x256 max, only pixels with some colour in them count
+bool CountColors(const wchar_t* path, ColorBucket* out, UINT* total)
+{
+    static const GUID kClsidWic = {0xCACAF262, 0x9370, 0x4615, {0xA1, 0x3B, 0x9F, 0x55, 0x39, 0xDA, 0x4C, 0x0A}};
+    static const GUID kBgra = {0x6FDDC324, 0x4E03, 0x4BFE, {0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, 0x0F}};
+    IWICImagingFactory* wic = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICBitmapScaler* scaler = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    UINT w = 0, h = 0;
+    std::vector<BYTE> px;
+    HRESULT hr = CoCreateInstance(kClsidWic, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IWICImagingFactory), (void**)&wic);
+    if (SUCCEEDED(hr))
+        hr = wic->CreateDecoderFromFilename(path, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec);
+    if (SUCCEEDED(hr))
+        hr = dec->GetFrame(0, &frame);
+    if (SUCCEEDED(hr))
+        hr = frame->GetSize(&w, &h);
+    if (SUCCEEDED(hr))
+    {
+        w = std::min(w, 256u);
+        h = std::min(h, 256u);
+        hr = w && h ? wic->CreateBitmapScaler(&scaler) : E_FAIL;
+    }
+    if (SUCCEEDED(hr))
+        hr = scaler->Initialize(frame, w, h, WICBitmapInterpolationModeFant);
+    if (SUCCEEDED(hr))
+        hr = wic->CreateFormatConverter(&conv);
+    if (SUCCEEDED(hr))
+        hr = conv->Initialize(scaler, kBgra, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom);
+    if (SUCCEEDED(hr))
+    {
+        px.resize(w * h * 4);
+        hr = conv->CopyPixels(nullptr, w * 4, (UINT)px.size(), px.data());
+    }
+    IUnknown* all[] = {conv, scaler, frame, dec, wic};
+    for (IUnknown* u : all)
+        if (u)
+            u->Release();
+    if (FAILED(hr))
+        return false;
+
+    ZeroMemory(out, sizeof(ColorBucket) * kBuckets);
+    *total = 0;
+    for (size_t i = 0; i < px.size(); i += 4)
+    {
+        const int b = px[i], g = px[i + 1], r = px[i + 2];
+        if (!px[i + 3] || std::max(r, std::max(g, b)) - std::min(r, std::min(g, b)) <= 48)
+            continue;
+        ColorBucket& k = out[(r / 64) * 16 + (g / 64) * 4 + b / 64];
+        k.r += r;
+        k.g += g;
+        k.b += b;
+        ++k.n;
+        ++*total;
+    }
+    return true;
+}
+
+// 10 best buckets (1% or more of the picture: by how colourful, the rest: by size), then the most saturated one.
+// reds to yellows only when really saturated and not too dark
+COLORREF PickMenuBase(const ColorBucket* all, UINT total)
+{
+    std::vector<const ColorBucket*> v;
+    for (int i = 0; i < kBuckets; i++)
+        if (all[i].n)
+            v.push_back(&all[i]);
+    std::sort(v.begin(), v.end(), [&](const ColorBucket* a, const ColorBucket* b) {
+        const bool A = MulDiv(a->n, 100, total) >= 1, B = MulDiv(b->n, 100, total) >= 1;
+        if (A != B)
+            return A;
+        return A ? a->Chroma() > b->Chroma() : a->n > b->n;
+    });
+    COLORREF best = 0;
+    WORD bestSat = 0;
+    for (size_t i = 0; i < v.size() && i < 10; i++)
+    {
+        const COLORREF c = v[i]->Avg();
+        WORD h = 0, l = 0, s = 0;
+        ColorRGBToHLS(c, &h, &l, &s);
+        if (MulDiv(h, 100, 240) < 18 && (MulDiv(s, 100, 240) < 80 || MulDiv(l, 100, 240) < 45))
+            continue;
+        if (s > bestSat)
+        {
+            bestSat = s;
+            best = c;
+        }
+    }
+    return bestSat ? best : RGB(0x18, 0x00, 0x52);  // nothing colourful, rt takes the default start colour
+}
+
+// one picture, or one per monitor when they differ
+std::vector<std::wstring> WallpaperFiles()
+{
+    std::vector<std::wstring> v;
+    if (rt::RegReadString(HKEY_CURRENT_USER, L"Control Panel\\Desktop", L"Wallpaper").empty())
+        return v;
+    wchar_t dir[MAX_PATH] = {};
+    ExpandEnvironmentStringsW(L"%APPDATA%\\Microsoft\\Windows\\Themes\\", dir, MAX_PATH);
+    DWORD count = 0;
+    rt::RegReadDword(HKEY_CURRENT_USER, L"Control Panel\\Desktop", L"TranscodedImageCount", &count);
+    for (DWORD i = 0; count > 1 && i < count && i < 16; i++)
+    {
+        wchar_t name[32];
+        wsprintfW(name, L"Transcoded_%03lu", i);
+        const std::wstring p = std::wstring(dir) + name;
+        if (GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES)
+            v.push_back(p);
+    }
+    if (v.empty())
+        v.push_back(std::wstring(dir) + L"TranscodedWallpaper");
+    return v;
+}
+
+bool WallpaperColor(COLORREF* out)
+{
+    const std::vector<std::wstring> files = WallpaperFiles();
+    ColorBucket sum[kBuckets] = {}, one[kBuckets];
+    UINT total = 0, n = 0;
+    if (files.empty())  // plain colour desktop
+    {
+        const COLORREF c = GetSysColor(COLOR_DESKTOP);
+        sum[0] = {(double)GetRValue(c), (double)GetGValue(c), (double)GetBValue(c), 1, true};
+        *out = PickMenuBase(sum, 1);
+        return true;
+    }
+    if (files.size() == 1)
+    {
+        if (!CountColors(files[0].c_str(), sum, &total))
+            return false;
+        *out = PickMenuBase(sum, total);
+        return true;
+    }
+    for (ColorBucket& k : sum)
+        k.ok = true;
+    bool any = false;
+    for (const std::wstring& f : files)
+    {
+        if (!CountColors(f.c_str(), one, &n))
+            continue;
+        any = true;
+        total += n;
+        for (int i = 0; i < kBuckets; i++)  // a colour has to be on every picture
+        {
+            if (!sum[i].ok)
+                continue;
+            if (MulDiv(one[i].n, 200, n) < 1)
+            {
+                sum[i].ok = false;
+                continue;
+            }
+            sum[i].r += one[i].r;
+            sum[i].g += one[i].g;
+            sum[i].b += one[i].b;
+            sum[i].n += one[i].n;
+        }
+    }
+    if (any)
+        *out = PickMenuBase(sum, total);
+    return any;
 }
 
 DWORD ColorrefToAbgr(COLORREF c)  // the 8.1 StartColor/AccentColor format
@@ -369,11 +550,10 @@ ULONGLONG WallpaperSig()
     if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Desktop", L"TranscodedImageCache", RRF_RT_REG_BINARY, nullptr,
                      cache, &sz) == ERROR_SUCCESS)
         mix(cache, sz);
-    wchar_t path[MAX_PATH];
-    if (ExpandEnvironmentStringsW(L"%APPDATA%\\Microsoft\\Windows\\Themes\\TranscodedWallpaper", path, MAX_PATH))
+    for (const std::wstring& f : WallpaperFiles())
     {
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
-        if (GetFileAttributesExW(path, GetFileExInfoStandard, &fa))
+        if (GetFileAttributesExW(f.c_str(), GetFileExInfoStandard, &fa))
         {
             mix(&fa.ftLastWriteTime, sizeof(fa.ftLastWriteTime));
             mix(&fa.nFileSizeLow, sizeof(fa.nFileSizeLow));
@@ -381,9 +561,11 @@ ULONGLONG WallpaperSig()
     }
     return h;
 }
-ULONGLONG g_acceptedSig = 0;
-DWORD g_acceptedWindow = 0;
-bool g_haveAccepted = false;
+ULONGLONG g_wallSig = 0;
+ULONGLONG g_wallTick = 0;   // when the wallpaper changed last
+DWORD g_wallWindow = 0;     // window colour that came with it
+COLORREF g_wallColor = 0;
+bool g_haveWall = false, g_wallOk = false;
 
 void SyncColors(const wchar_t* why)
 {
@@ -400,26 +582,25 @@ void SyncColors(const wchar_t* why)
     DWORD window = 0;
     if (!GetWindowColor(&window))
         return;
-    if (!activated)
+    // auto = straight from the wallpaper. activated: a window colour that moved on its own is picked/previewed by
+    // hand and goes to the menu too, not activated it doesnt
+    bool fromWall = false;
+    if (autoNow)
     {
-        // a colour without a wallpaper change = picked/previewed by hand, stays on the last wallpaper one
         const ULONGLONG sig = WallpaperSig();
-        if (!g_haveAccepted || sig != g_acceptedSig)
+        const ULONGLONG now = GetTickCount64();
+        if (!g_haveWall || sig != g_wallSig)
         {
-            g_haveAccepted = true;
-            g_acceptedSig = sig;
-            g_acceptedWindow = window;
+            g_haveWall = true;
+            g_wallSig = sig;
+            g_wallTick = now;
+            g_wallOk = WallpaperColor(&g_wallColor);
+            rt::Log(L"ColorSync: wallpaper colour %02X%02X%02X ok=%d", GetRValue(g_wallColor), GetGValue(g_wallColor),
+                    GetBValue(g_wallColor), g_wallOk);
         }
-        else if (window != g_acceptedWindow)
-        {
-            static volatile LONG s_n = 0;
-            if (InterlockedIncrement(&s_n) <= 10)
-                rt::Log(L"ColorSync: window colour 0x%08X without a new wallpaper (picked by hand), not activated - menu keeps 0x%08X",
-                        window, g_acceptedWindow);
-            if (g_hwnd)
-                SetTimer(g_hwnd, 3 /*kTimerLate*/, 2000, nullptr);  // in case the wallpaper bits land a bit later
-            window = g_acceptedWindow;
-        }
+        if (now - g_wallTick < 5000)
+            g_wallWindow = window;  // dwm follows a bit later
+        fromWall = g_wallOk && (!activated || window == g_wallWindow);
     }
 
     COLORREF accent = 0, menu = 0;
@@ -429,8 +610,10 @@ void SyncColors(const wchar_t* why)
         menu = RGB((m >> 16) & 0xFF, (m >> 8) & 0xFF, m & 0xFF);
         accent = menu;
     }
+    else if (fromWall)
+        RtColorsFrom(g_wallColor, &accent, &menu);
     else
-        RtColorsFromWindow(window, &accent, &menu);
+        RtColorsFrom(RGB((window >> 16) & 0xFF, (window >> 8) & 0xFF, window & 0xFF), &accent, &menu);
 
     bool changed = false;
     auto put = [&](const wchar_t* name, DWORD v) {
@@ -511,6 +694,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         {
             KillTimer(hwnd, kTimerSync);
             SyncColors(L"color changed");
+            SetTimer(hwnd, 3, 2500, nullptr);  // the transcoded wallpaper can land later than the message
         }
         else if (wParam == 3)
         {
@@ -541,6 +725,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 DWORD WINAPI WindowThread(LPVOID)
 {
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);  // wic
     HINSTANCE inst = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -570,6 +755,8 @@ DWORD WINAPI WindowThread(LPVOID)
     }
     g_hwnd = nullptr;
     UnregisterClassW(kWndClass, inst);
+    if (SUCCEEDED(co))
+        CoUninitialize();
     return 0;
 }
 
