@@ -1851,18 +1851,10 @@ static HRESULT HookSaConv(void* a, void* b, ULONG_PTR c, void* outId, DWORD* out
         why = "query row, the menu only shows the show all row";
     else if (showAll)
     {
-        // one per search, for the newest query. 28.1 can come after it ("ddddd" showed nothing), so
-        // go by the record we made
-        static wchar_t last[300];
-        static DWORD lastT;
-        const DWORD now = GetTickCount();
-        if (lstrcmpW(nm, g_showAllName) || (!lstrcmpW(nm, last) && now - lastT < 500))
+        // only the newest query. the same row goes through here a few times per search (5 callers), so no hiding of
+        // repeats: with no other results that hid the only row there was
+        if (lstrcmpW(nm, g_showAllName))
             why = "show all for something else than what was typed";
-        else
-        {
-            lstrcpynW(last, nm, 300);
-            lastT = now;
-        }
     }
     const HRESULT hr = SaConvert(a, b, c, outId, outKind, f, g, h);
     if (why && outKind)
