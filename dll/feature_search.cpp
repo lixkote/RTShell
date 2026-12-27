@@ -1842,20 +1842,14 @@ static HRESULT HookSaConv(void* a, void* b, ULONG_PTR c, void* outId, DWORD* out
         return SaConvert(a, b, c, outId, outKind, f, g, h);
     SaReadStr((IUnknown*)b, kSaName, nm, 300);
     const bool showAll = !lstrcmpW(id, L"Charm.Local,29.1");
-    if (!lstrcmpW(id, L"Charm.Local,28.1"))
+    const bool typed = !lstrcmpW(id, L"Charm.Local,28.1");
+    if (typed)
         lstrcpynW(g_saTyped, nm, 260);
     const char* why = nullptr;
-    if (!showAll && SaLooksLikeShowAll(nm))
+    if (!showAll && !typed && SaLooksLikeShowAll(nm))
         why = "old show all row from the search history";  // clicked before this build
-    else if (!showAll && GetTickCount() - g_showAllAt < 2000)
-        why = "query row, the menu only shows the show all row";
-    else if (showAll)
-    {
-        // only the newest query. the same row goes through here a few times per search (5 callers), so no hiding of
-        // repeats: with no other results that hid the only row there was
-        if (lstrcmpW(nm, g_showAllName))
-            why = "show all for something else than what was typed";
-    }
+    else if (showAll && lstrcmpW(nm, g_showAllName))
+        why = "show all for something else than what was typed";
     const HRESULT hr = SaConvert(a, b, c, outId, outKind, f, g, h);
     if (why && outKind)
     {
@@ -1865,6 +1859,59 @@ static HRESULT HookSaConv(void* a, void* b, ULONG_PTR c, void* outId, DWORD* out
             rt::Log(L"search: '%s' (%s) hidden: %S", nm, id, why);
     }
     return hr;
+}
+
+// local results -> list groups. the first row of group 13 (queries) never gets shown, thats meant for the typed text
+// itself. ours sat there too, so with nothing else found it was the one that got skipped. rt has a group of its own
+// for it at the very end, here its the last one there is (15)
+struct SaRow
+{
+    void* item;
+    void* extra;
+    wchar_t* id;
+    size_t len, cap;
+    DWORD kind, section;
+};
+typedef void (*SaLocalFn)(BYTE**, void*);
+typedef void* (*SaRowMakeFn)(BYTE*, SaRow*, void*, int, int);
+typedef DWORD (*SaSectionFn)(void*, DWORD);
+typedef HRESULT (*SaRowAddFn)(void*, SaRow*);
+typedef void (*SaRowFreeFn)(SaRow*);
+static SaLocalFn g_saLocalOrig;
+static SaRowMakeFn g_saRowMake;
+static SaSectionFn g_saSection;
+static SaRowAddFn g_saRowAdd;
+static SaRowFreeFn g_saRowFree;
+static void HookSaLocal(BYTE** ctx, void* item)
+{
+    BYTE* list = *ctx;
+    SaRow r = {};
+    g_saRowMake(list, &r, item, 8, 0);
+    const size_t queries = *(size_t*)(list + 0x288);
+    int group = 0;
+    if (r.kind == 8)
+        group = 0x118;
+    else if (r.kind == 3)
+        group = 0x168;
+    else if (r.kind == 4)
+        group = 0x208;
+    else if (r.kind == 1)
+        group = 0x280;
+    r.section = g_saSection(nullptr, r.kind);
+    if (r.kind == 1 && r.id && !wcsncmp(r.id, L"showall_", 8))
+    {
+        group = 0x2D0;
+        r.section = 4;
+        static volatile LONG s_n;
+        if (InterlockedIncrement(&s_n) <= 10)
+            rt::Log(L"search: show all row -> last group (%Iu query rows, list at group %Iu)", queries, *(size_t*)(list + 0x2F0));
+    }
+    // 10 query rows max and ours counts as one here, on rt it doesnt
+    else if (r.kind == 1 && queries >= 10 && GetTickCount() - g_showAllAt < 2000)
+        group = 0;
+    if (group)
+        g_saRowAdd(list + group, &r);
+    g_saRowFree(&r);
 }
 
 // template key of an item: rt's magnifier template for the show all row
@@ -2017,7 +2064,13 @@ static void HookShowAllSystemUi()
     static const FixedTarget kGet = {0x17AAE0, {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57}, 13};
     static const FixedTarget kHi = {0x17BDE0, {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0x6C}, 16};
     static const FixedTarget kType = {0x309979, {0x83, 0xF9, 0x0B, 0x75, 0x35, 0x48, 0x8D, 0x4D, 0x90, 0xE8, 0x49, 0xD8, 0xF0, 0xFF}, 14};
-    if (!b || !MatchFixed((HMODULE)b, kConv) || !MatchFixed((HMODULE)b, kSel) || !MatchFixed((HMODULE)b, kGet) ||
+    static const FixedTarget kLocal = {0x200BD4, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x70, 0x48, 0xC7, 0x44, 0x24, 0x30, 0xFE, 0xFF, 0xFF, 0xFF, 0x48}, 16};
+    static const FixedTarget kMake = {0x17D320, {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x50, 0x10, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56}, 16};
+    static const FixedTarget kSection = {0x200C74, {0x48, 0x8D, 0x05, 0xA5, 0x45, 0x62, 0x00, 0x3B, 0x10, 0x74, 0x42}, 11};
+    static const FixedTarget kAdd = {0x179AC4, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xDA, 0x48, 0x8B, 0x51}, 16};
+    static const FixedTarget kFree = {0x179994, {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x48, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x48, 0xC7, 0x40, 0xE8}, 16};
+    if (!b || !MatchFixed((HMODULE)b, kLocal) || !MatchFixed((HMODULE)b, kMake) || !MatchFixed((HMODULE)b, kSection) || !MatchFixed((HMODULE)b, kAdd) ||
+        !MatchFixed((HMODULE)b, kFree) || !MatchFixed((HMODULE)b, kConv) || !MatchFixed((HMODULE)b, kSel) || !MatchFixed((HMODULE)b, kGet) ||
         !MatchFixed((HMODULE)b, kType))
     {
         rt::Log(L"search: show all: system Windows.UI.Search.dll %p is not the 17415 one, row stays off", b);
@@ -2060,11 +2113,16 @@ static void HookShowAllSystemUi()
         VirtualProtect(b + 0x309979, 5, old, &old);
         FlushInstructionCache(GetCurrentProcess(), b + 0x309979, 5);
     }
-    const int hooks = (rt::Hook(b + kConv.rva, (void*)HookSaConv, (void**)&g_saConvOrig) ? 1 : 0) +
+    g_saRowMake = (SaRowMakeFn)(b + kMake.rva);
+    g_saSection = (SaSectionFn)(b + kSection.rva);
+    g_saRowAdd = (SaRowAddFn)(b + kAdd.rva);
+    g_saRowFree = (SaRowFreeFn)(b + kFree.rva);
+    const int hooks = (rt::Hook(b + kLocal.rva, (void*)HookSaLocal, (void**)&g_saLocalOrig) ? 1 : 0) +
+                      (rt::Hook(b + kConv.rva, (void*)HookSaConv, (void**)&g_saConvOrig) ? 1 : 0) +
                       (rt::Hook(b + kSel.rva, (void*)HookSaSel, (void**)&g_saSelOrig) ? 1 : 0) +
                       (rt::Hook(b + kGet.rva, (void*)HookSaGet, (void**)&g_saGetOrig) ? 1 : 0) +
                       (MatchFixed((HMODULE)b, kHi) && rt::Hook(b + kHi.rva, (void*)HookSaHi, (void**)&g_saHiOrig) ? 1 : 0);
-    rt::Log(L"search: show all row in the system ui (%p, cave %p): type patch %d, hooks %d/4", b, cave, ok ? 1 : 0, hooks);
+    rt::Log(L"search: show all row in the system ui (%p, cave %p): type patch %d, hooks %d/5", b, cave, ok ? 1 : 0, hooks);
 }
 
 void HookShowAllRow(HMODULE h)
