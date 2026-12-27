@@ -1361,8 +1361,6 @@ static HRESULT __stdcall Sac_Clear(ShowAllColl* c)
 
 // logging wrapper around the show-all record: who reads it, which keys, through what interface
 static volatile DWORD g_showAllAt;  // tick of the last show all record (menu search pass going on)
-static wchar_t g_showAllName[300];  // query of the newest show all record
-static const PROPERTYKEY kNameKey = {{0xB725F130, 0x47EF, 0x101A, {0xA5, 0xF1, 0x02, 0x60, 0x8C, 0x9E, 0xEB, 0xAC}}, 10};
 static const PROPERTYKEY kRankKey = {{0x28636AA6, 0x953D, 0x11D2, {0xB5, 0xD6, 0x00, 0xC0, 0x4F, 0xD9, 0x18, 0xD0}}, 26};
 
 static HRESULT __stdcall Sac_AddObject(ShowAllColl* c, IUnknown* rec)
@@ -1389,12 +1387,6 @@ static HRESULT __stdcall Sac_AddObject(ShowAllColl* c, IUnknown* rec)
         set(ps, kRankKey, v);
         ((IUnknown*)ps)->Release();
         g_showAllAt = GetTickCount();
-        PROPVARIANT nv;
-        PropVariantInit(&nv);
-        if (SUCCEEDED(((HRESULT(__stdcall*)(void*, const PROPERTYKEY&, PROPVARIANT*))(*(void***)ps)[5])(ps, kNameKey, &nv)) &&
-            nv.vt == VT_LPWSTR && nv.pwszVal)
-            lstrcpynW(g_showAllName, nv.pwszVal, 300);
-        PropVariantClear(&nv);
         static volatile LONG s_n;
         if (InterlockedIncrement(&s_n) <= 5)
             rt::Log(L"search: show all record added (type 0x%08X, id 0x%08X)", (unsigned)h1, (unsigned)h2);
@@ -1848,8 +1840,6 @@ static HRESULT HookSaConv(void* a, void* b, ULONG_PTR c, void* outId, DWORD* out
     const char* why = nullptr;
     if (!showAll && !typed && SaLooksLikeShowAll(nm))
         why = "old show all row from the search history";  // clicked before this build
-    else if (showAll && lstrcmpW(nm, g_showAllName))
-        why = "show all for something else than what was typed";
     const HRESULT hr = SaConvert(a, b, c, outId, outKind, f, g, h);
     if (why && outKind)
     {
@@ -1882,6 +1872,13 @@ static SaRowMakeFn g_saRowMake;
 static SaSectionFn g_saSection;
 static SaRowAddFn g_saRowAdd;
 static SaRowFreeFn g_saRowFree;
+// 16 groups, 28h each from +70h: ready, waiting, .., rows, count. they go to the screen in order and stop at the
+// first one thats still waiting
+#define SA_GROUP(list, g) ((list) + 0x70 + (g) * 0x28)
+#define SA_AT(list) (*(size_t*)((list) + 0x2F0))
+#define SA_QUERY(list) (*(DWORD*)((list) + 0x420))
+static BYTE* g_saMenuList;  // list that got the show all row
+static DWORD g_saMenuQuery;
 static void HookSaLocal(BYTE** ctx, void* item)
 {
     BYTE* list = *ctx;
@@ -1902,6 +1899,8 @@ static void HookSaLocal(BYTE** ctx, void* item)
     {
         group = 0x2D0;
         r.section = 4;
+        g_saMenuList = list;
+        g_saMenuQuery = SA_QUERY(list);
         static volatile LONG s_n;
         if (InterlockedIncrement(&s_n) <= 10)
             rt::Log(L"search: show all row -> last group (%Iu query rows, list at group %Iu)", queries, *(size_t*)(list + 0x2F0));
@@ -1912,6 +1911,100 @@ static void HookSaLocal(BYTE** ctx, void* item)
     if (group)
         g_saRowAdd(list + group, &r);
     g_saRowFree(&r);
+}
+
+typedef void (*SaPumpFn)(BYTE*);
+static SaPumpFn g_saPumpOrig;
+static BYTE* g_saFirstList;
+static DWORD g_saFirstKind;  // of the row on top
+static BYTE* g_saWaitList;
+static DWORD g_saWaitQuery;
+static UINT_PTR g_saTimer;
+static bool SaIsMenuList(BYTE* list) { return list == g_saMenuList && SA_QUERY(list) == g_saMenuQuery; }
+
+static int SaWebPending(BYTE* list)
+{
+    static const int kWeb[] = {9, 11, 12, 15};
+    int n = 0;
+    for (int g : kWeb)
+        if ((size_t)g >= SA_AT(list) && !SA_GROUP(list, g)[0] && SA_GROUP(list, g)[1])
+            ++n;
+    return n;
+}
+
+static void SaDropWeb(BYTE* list)
+{
+    static const int kWeb[] = {9, 11, 12, 15};
+    for (int g : kWeb)
+        SA_GROUP(list, g)[1] = 0;
+    g_saPumpOrig(list);
+}
+
+static void CALLBACK SaWebTimer(HWND, UINT, UINT_PTR id, DWORD)
+{
+    KillTimer(nullptr, id);
+    if (id != g_saTimer)
+        return;
+    g_saTimer = 0;
+    BYTE* list = g_saWaitList;
+    g_saWaitList = nullptr;
+    if (!list)
+        return;
+    if (SA_QUERY(list) == g_saWaitQuery && SaIsMenuList(list) && SA_AT(list) < 16 && SaWebPending(list))
+    {
+        static volatile LONG s_n;
+        if (InterlockedIncrement(&s_n) <= 20)
+            rt::Log(L"search: web still nothing, list goes on without it (at group %Iu)", SA_AT(list));
+        SaDropWeb(list);
+    }
+    ((IUnknown*)list)->Release();
+}
+
+static void HookSaPump(BYTE* list)
+{
+    if (!*(size_t*)(list + 0x2F8))  // nothing on screen yet
+    {
+        g_saFirstList = list;
+        g_saFirstKind = 0;
+        for (size_t g = SA_AT(list); g < 16; g++)
+        {
+            BYTE* p = SA_GROUP(list, g);
+            if (!p[0] && p[1])
+                break;
+            if (*(size_t*)(p + 0x10))
+            {
+                g_saFirstKind = (*(SaRow**)(p + 8))->kind;
+                break;
+            }
+        }
+    }
+    const bool menu = SaIsMenuList(list);
+    // program on top = enter starts it, so the typed text gets a normal row too (the skipped first one). the
+    // search box sets this itself but only when the top row changes, so not always in time
+    if (menu && SA_AT(list) <= 13 && g_saFirstList == list && g_saFirstKind == 2)
+        list[0x41B] = 1;
+    const size_t from = SA_AT(list);
+    const int typed = list[0x41B];
+    const size_t queries = *(size_t*)(list + 0x288);
+    g_saPumpOrig(list);
+    if (!menu)
+        return;
+    const int web = SA_AT(list) < 16 ? SaWebPending(list) : 0;
+    static volatile LONG s_n;
+    if (InterlockedIncrement(&s_n) <= 60)
+        rt::Log(L"search: list of query %lu, group %Iu -> %Iu, %Iu rows, top kind %lu, typed row %d, query rows %Iu, web waits %d",
+                SA_QUERY(list), from, SA_AT(list), *(size_t*)(list + 0x2F8), g_saFirstKind, typed, queries, web);
+    if (!web || (g_saTimer && g_saWaitList == list && g_saWaitQuery == SA_QUERY(list)))
+        return;
+    // everything from history down sits behind the web results, dont let a dead bing hold it
+    if (g_saTimer)
+        KillTimer(nullptr, g_saTimer);
+    if (g_saWaitList)
+        ((IUnknown*)g_saWaitList)->Release();
+    g_saWaitList = list;
+    g_saWaitQuery = SA_QUERY(list);
+    ((IUnknown*)list)->AddRef();
+    g_saTimer = SetTimer(nullptr, 0, 400, SaWebTimer);
 }
 
 // template key of an item: rt's magnifier template for the show all row
@@ -2065,11 +2158,12 @@ static void HookShowAllSystemUi()
     static const FixedTarget kHi = {0x17BDE0, {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0x6C}, 16};
     static const FixedTarget kType = {0x309979, {0x83, 0xF9, 0x0B, 0x75, 0x35, 0x48, 0x8D, 0x4D, 0x90, 0xE8, 0x49, 0xD8, 0xF0, 0xFF}, 14};
     static const FixedTarget kLocal = {0x200BD4, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x70, 0x48, 0xC7, 0x44, 0x24, 0x30, 0xFE, 0xFF, 0xFF, 0xFF, 0x48}, 16};
+    static const FixedTarget kPump = {0x17F170, {0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0x68, 0x88}, 16};
     static const FixedTarget kMake = {0x17D320, {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x50, 0x10, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56}, 16};
     static const FixedTarget kSection = {0x200C74, {0x48, 0x8D, 0x05, 0xA5, 0x45, 0x62, 0x00, 0x3B, 0x10, 0x74, 0x42}, 11};
     static const FixedTarget kAdd = {0x179AC4, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xDA, 0x48, 0x8B, 0x51}, 16};
     static const FixedTarget kFree = {0x179994, {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x48, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x48, 0xC7, 0x40, 0xE8}, 16};
-    if (!b || !MatchFixed((HMODULE)b, kLocal) || !MatchFixed((HMODULE)b, kMake) || !MatchFixed((HMODULE)b, kSection) || !MatchFixed((HMODULE)b, kAdd) ||
+    if (!b || !MatchFixed((HMODULE)b, kLocal) || !MatchFixed((HMODULE)b, kPump) || !MatchFixed((HMODULE)b, kMake) || !MatchFixed((HMODULE)b, kSection) || !MatchFixed((HMODULE)b, kAdd) ||
         !MatchFixed((HMODULE)b, kFree) || !MatchFixed((HMODULE)b, kConv) || !MatchFixed((HMODULE)b, kSel) || !MatchFixed((HMODULE)b, kGet) ||
         !MatchFixed((HMODULE)b, kType))
     {
@@ -2118,11 +2212,12 @@ static void HookShowAllSystemUi()
     g_saRowAdd = (SaRowAddFn)(b + kAdd.rva);
     g_saRowFree = (SaRowFreeFn)(b + kFree.rva);
     const int hooks = (rt::Hook(b + kLocal.rva, (void*)HookSaLocal, (void**)&g_saLocalOrig) ? 1 : 0) +
+                      (rt::Hook(b + kPump.rva, (void*)HookSaPump, (void**)&g_saPumpOrig) ? 1 : 0) +
                       (rt::Hook(b + kConv.rva, (void*)HookSaConv, (void**)&g_saConvOrig) ? 1 : 0) +
                       (rt::Hook(b + kSel.rva, (void*)HookSaSel, (void**)&g_saSelOrig) ? 1 : 0) +
                       (rt::Hook(b + kGet.rva, (void*)HookSaGet, (void**)&g_saGetOrig) ? 1 : 0) +
                       (MatchFixed((HMODULE)b, kHi) && rt::Hook(b + kHi.rva, (void*)HookSaHi, (void**)&g_saHiOrig) ? 1 : 0);
-    rt::Log(L"search: show all row in the system ui (%p, cave %p): type patch %d, hooks %d/5", b, cave, ok ? 1 : 0, hooks);
+    rt::Log(L"search: show all row in the system ui (%p, cave %p): type patch %d, hooks %d/6", b, cave, ok ? 1 : 0, hooks);
 }
 
 void HookShowAllRow(HMODULE h)
