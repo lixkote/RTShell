@@ -1771,6 +1771,42 @@ bool IsSeparator(HMENU m, int pos)
     return GetMenuItemInfoW(m, pos, TRUE, &mi) && (mi.fType & MFT_SEPARATOR);
 }
 
+// left at the start / end / doubled
+void DropExtraSeparators(HMENU m)
+{
+    for (int i = GetMenuItemCount(m) - 1; i >= 0; --i)
+        if (IsSeparator(m, i) && (i == 0 || i == GetMenuItemCount(m) - 1 || IsSeparator(m, i - 1)))
+            DeleteMenu(m, i, MF_BYPOSITION);
+}
+
+// shift + right click adds a verb with no text (blank row). everything is owner drawn by now, the text stays readable
+void DropBlankItems(HMENU m, HWND owner)
+{
+    if (!m || !(IsInStartMenuWindow(owner) || CursorInStartMenu()))
+        return;
+    std::vector<int> blanks;
+    bool anyText = false;
+    for (int i = GetMenuItemCount(m) - 1; i >= 0; --i)
+    {
+        if (IsSeparator(m, i))
+            continue;
+        wchar_t t[128] = {};
+        GetMenuStringW(m, i, t, ARRAYSIZE(t), MF_BYPOSITION);
+        if (t[wcsspn(t, L" &\t\x00A0")])
+            anyText = true;
+        else if (!GetSubMenu(m, i))
+            blanks.push_back(i);
+    }
+    if (!anyText || blanks.empty())
+        return;
+    for (int i : blanks)
+    {
+        rt::Log(L"Start menu: dropped a blank item (id %u)", GetMenuItemID(m, i));
+        DeleteMenu(m, i, MF_BYPOSITION);
+    }
+    DropExtraSeparators(m);
+}
+
 void TrimRecentMenu(HMENU m, HWND owner)
 {
     if (!m || !(IsInStartMenuWindow(owner) || CursorInStartMenu()))
@@ -1799,30 +1835,7 @@ void TrimRecentMenu(HMENU m, HWND owner)
                 break;
             }
     }
-    // shift adds verbs with no text of their own (blank row in the menu), rt has none of those
-    for (int i = GetMenuItemCount(m) - 1; i >= 0; --i)
-    {
-        MENUITEMINFOW mi = {sizeof(mi)};
-        mi.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID | MIIM_STRING;
-        wchar_t t[128] = {};
-        mi.dwTypeData = t;
-        mi.cch = ARRAYSIZE(t);
-        if (!GetMenuItemInfoW(m, i, TRUE, &mi) || (mi.fType & (MFT_SEPARATOR | MFT_OWNERDRAW)) || mi.hSubMenu)
-            continue;
-        bool blank = true;
-        for (const wchar_t* p = t; *p; ++p)
-            if (*p != L' ' && *p != L'&' && *p != L'\t')
-                blank = false;
-        if (blank)
-        {
-            rt::Log(L"Start menu: dropped a blank item (id %u, type 0x%X)", mi.wID, mi.fType);
-            DeleteMenu(m, i, MF_BYPOSITION);
-        }
-    }
-    // separators left at the start / end / doubled
-    for (int i = GetMenuItemCount(m) - 1; i >= 0; --i)
-        if (IsSeparator(m, i) && (i == 0 || i == GetMenuItemCount(m) - 1 || IsSeparator(m, i - 1)))
-            DeleteMenu(m, i, MF_BYPOSITION);
+    DropExtraSeparators(m);
     rt::Log(L"Start menu: trimmed recent list menu");
 }
 
@@ -1950,6 +1963,7 @@ BOOL WINAPI Hook_TrackPopupMenuEx(HMENU m, UINT f, int x, int y, HWND w, LPTPMPA
     {
         StripRunAsUser(m, w);
         TrimRecentMenu(m, w);
+        DropBlankItems(m, w);
     }
     return pOrigTrackPopupMenuEx(m, f, x, y, w, prm);
 }
@@ -1968,6 +1982,7 @@ BOOL WINAPI Hook_TrackPopupMenu(HMENU m, UINT f, int x, int y, int res, HWND w, 
     {
         StripRunAsUser(m, w);
         TrimRecentMenu(m, w);
+        DropBlankItems(m, w);
     }
     return pOrigTrackPopupMenu(m, f, x, y, res, w, r);
 }
