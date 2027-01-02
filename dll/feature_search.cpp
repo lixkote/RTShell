@@ -1875,8 +1875,14 @@ static SaRowFreeFn g_saRowFree;
 // 16 groups, 28h each from +70h: ready, waiting, .., rows, count. they go to the screen in order and stop at the
 // first one thats still waiting
 #define SA_GROUP(list, g) ((list) + 0x70 + (g) * 0x28)
-#define SA_AT(list) (*(size_t*)((list) + 0x2F0))
-#define SA_QUERY(list) (*(DWORD*)((list) + 0x420))
+// 20237 has one more group (the show all one) so everything after them moved
+static struct
+{
+    int groups, at, rows, query, typed;
+} g_saOff = {16, 0x2F0, 0x2F8, 0x420, 0x41B};
+#define SA_AT(list) (*(size_t*)((list) + g_saOff.at))
+#define SA_ROWS(list) (*(size_t*)((list) + g_saOff.rows))
+#define SA_QUERY(list) (*(DWORD*)((list) + g_saOff.query))
 static BYTE* g_saMenuList;  // list that got the show all row
 static DWORD g_saMenuQuery;
 static void HookSaLocal(BYTE** ctx, void* item)
@@ -1903,7 +1909,7 @@ static void HookSaLocal(BYTE** ctx, void* item)
         g_saMenuQuery = SA_QUERY(list);
         static volatile LONG s_n;
         if (InterlockedIncrement(&s_n) <= 10)
-            rt::Log(L"search: show all row -> last group (%Iu query rows, list at group %Iu)", queries, *(size_t*)(list + 0x2F0));
+            rt::Log(L"search: show all row -> last group (%Iu query rows, list at group %Iu)", queries, SA_AT(list));
     }
     // 10 query rows max and ours counts as one here, on rt it doesnt
     else if (r.kind == 1 && queries >= 10 && GetTickCount() - g_showAllAt < 2000)
@@ -1911,6 +1917,20 @@ static void HookSaLocal(BYTE** ctx, void* item)
     if (group)
         g_saRowAdd(list + group, &r);
     g_saRowFree(&r);
+}
+
+// 20237 puts the row in its own group like rt, just note which list it is
+static void HookSaLocalNative(BYTE** ctx, void* item)
+{
+    g_saLocalOrig(ctx, item);
+    BYTE* list = *ctx;
+    if (!*(size_t*)(SA_GROUP(list, 16) + 0x10) || (g_saMenuList == list && g_saMenuQuery == SA_QUERY(list)))
+        return;
+    g_saMenuList = list;
+    g_saMenuQuery = SA_QUERY(list);
+    static volatile LONG s_n;
+    if (InterlockedIncrement(&s_n) <= 10)
+        rt::Log(L"search: show all row in its own group (query %lu, list at group %Iu)", g_saMenuQuery, SA_AT(list));
 }
 
 typedef void (*SaPumpFn)(BYTE*);
@@ -1950,7 +1970,7 @@ static void CALLBACK SaWebTimer(HWND, UINT, UINT_PTR id, DWORD)
     g_saWaitList = nullptr;
     if (!list)
         return;
-    if (SA_QUERY(list) == g_saWaitQuery && SaIsMenuList(list) && SA_AT(list) < 16 && SaWebPending(list))
+    if (SA_QUERY(list) == g_saWaitQuery && SaIsMenuList(list) && SA_AT(list) < (size_t)g_saOff.groups && SaWebPending(list))
     {
         static volatile LONG s_n;
         if (InterlockedIncrement(&s_n) <= 20)
@@ -1962,11 +1982,11 @@ static void CALLBACK SaWebTimer(HWND, UINT, UINT_PTR id, DWORD)
 
 static void HookSaPump(BYTE* list)
 {
-    if (!*(size_t*)(list + 0x2F8))  // nothing on screen yet
+    if (!SA_ROWS(list))  // nothing on screen yet
     {
         g_saFirstList = list;
         g_saFirstKind = 0;
-        for (size_t g = SA_AT(list); g < 16; g++)
+        for (size_t g = SA_AT(list); g < (size_t)g_saOff.groups; g++)
         {
             BYTE* p = SA_GROUP(list, g);
             if (!p[0] && p[1])
@@ -1982,18 +2002,18 @@ static void HookSaPump(BYTE* list)
     // program on top = enter starts it, so the typed text gets a normal row too (the skipped first one). the
     // search box sets this itself but only when the top row changes, so not always in time
     if (menu && SA_AT(list) <= 13 && g_saFirstList == list && g_saFirstKind == 2)
-        list[0x41B] = 1;
+        list[g_saOff.typed] = 1;
     const size_t from = SA_AT(list);
-    const int typed = list[0x41B];
+    const int typed = list[g_saOff.typed];
     const size_t queries = *(size_t*)(list + 0x288);
     g_saPumpOrig(list);
     if (!menu)
         return;
-    const int web = SA_AT(list) < 16 ? SaWebPending(list) : 0;
+    const int web = SA_AT(list) < (size_t)g_saOff.groups ? SaWebPending(list) : 0;
     static volatile LONG s_n;
     if (InterlockedIncrement(&s_n) <= 60)
         rt::Log(L"search: list of query %lu, group %Iu -> %Iu, %Iu rows, top kind %lu, typed row %d, query rows %Iu, web waits %d",
-                SA_QUERY(list), from, SA_AT(list), *(size_t*)(list + 0x2F8), g_saFirstKind, typed, queries, web);
+                SA_QUERY(list), from, SA_AT(list), SA_ROWS(list), g_saFirstKind, typed, queries, web);
     if (!web || (g_saTimer && g_saWaitList == list && g_saWaitQuery == SA_QUERY(list)))
         return;
     // everything from history down sits behind the web results, dont let a dead bing hold it
@@ -2145,6 +2165,24 @@ static void SaPut32(BYTE*& c, BYTE* target)
     c += 4;
 }
 
+// the 20237 one got the whole rt thing (kind 12, its template, text and group), it only needs the record type
+static bool HookShowAllNative(HMODULE h)
+{
+    BYTE* conv = rt::sig::FindOnly(h, "48895C24104C894C242048894C24085556574154415541564157488D6C248048");
+    BYTE* local = rt::sig::FindOnly(h, "40534883EC7048C7442430FEFFFFFF488BD9836424200041B9080000004C8BC2488D542438488B09E8????????90448B");
+    BYTE* pump = rt::sig::FindOnly(h, "488BC4554154415541564157488D68884881EC5001000048");
+    static const BYTE kAt[] = {0x48, 0x8B, 0x81, 0x18, 0x03, 0x00, 0x00, 0x48, 0x83, 0xF8, 0x11};
+    static const BYTE kTyped[] = {0x45, 0x38, 0xBC, 0x24, 0x4B, 0x04, 0x00, 0x00};
+    if (!conv || !local || !pump || memcmp(pump + 0x3C, kAt, sizeof(kAt)) || memcmp(pump + 0x167, kTyped, sizeof(kTyped)))
+        return false;
+    g_saOff = {17, 0x318, 0x320, 0x450, 0x44B};
+    const int hooks = (rt::Hook(conv, (void*)HookSaConv, (void**)&g_saConvOrig) ? 1 : 0) +
+                      (rt::Hook(local, (void*)HookSaLocalNative, (void**)&g_saLocalOrig) ? 1 : 0) +
+                      (rt::Hook(pump, (void*)HookSaPump, (void**)&g_saPumpOrig) ? 1 : 0);
+    rt::Log(L"search: show all: system ui has its own row (%p), hooks %d/3", h, hooks);
+    return true;
+}
+
 // 6.3.9600.17415 x64 system Windows.UI.Search.dll
 static void HookShowAllSystemUi()
 {
@@ -2152,6 +2190,8 @@ static void HookShowAllSystemUi()
     GetSystemDirectoryW(path, MAX_PATH);
     lstrcatW(path, L"\\Windows.UI.Search.dll");
     BYTE* b = (BYTE*)LoadLibraryW(path);
+    if (b && HookShowAllNative((HMODULE)b))
+        return;
     static const FixedTarget kConv = {0x17D490, {0x48, 0x8B, 0xC4, 0x4C, 0x89, 0x48, 0x20, 0x44, 0x89, 0x40, 0x18, 0x48, 0x89, 0x48, 0x08, 0x55}, 16};
     static const FixedTarget kSel = {0x17B8A0, {0x4C, 0x89, 0x44, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10, 0x55, 0x53, 0x56, 0x57}, 14};
     static const FixedTarget kGet = {0x17AAE0, {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57}, 13};
@@ -2167,7 +2207,7 @@ static void HookShowAllSystemUi()
         !MatchFixed((HMODULE)b, kFree) || !MatchFixed((HMODULE)b, kConv) || !MatchFixed((HMODULE)b, kSel) || !MatchFixed((HMODULE)b, kGet) ||
         !MatchFixed((HMODULE)b, kType))
     {
-        rt::Log(L"search: show all: system Windows.UI.Search.dll %p is not the 17415 one, row stays off", b);
+        rt::Log(L"search: show all: system Windows.UI.Search.dll %p is not one we know, row stays off", b);
         return;
     }
     // record type 12 -> id "showall_<hash>", kind 1 (in place of "cmp ecx,0Bh / jne" in the type switch)

@@ -9,6 +9,7 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <shlwapi.h>
+#include <commctrl.h>
 #include <uxtheme.h>
 #include <dwmapi.h>
 #include <string>
@@ -65,6 +66,9 @@ OpenThemeDataFromFile_t g_openThemeDataFromFile = nullptr;
 OpenThemeData_t pOrigOpenThemeData = nullptr;
 OpenThemeDataEx_t pOrigOpenThemeDataEx = nullptr;
 GetThemeFont_t pOrigGetThemeFont = nullptr;
+using DrawThemeTextEx_t = HRESULT(WINAPI*)(HTHEME, HDC, int, int, LPCWSTR, int, DWORD, LPRECT, const DTTOPTS*);
+DrawThemeTextEx_t pOrigDrawThemeTextEx = nullptr;
+HTHEME volatile g_nscTheme = nullptr;  // theme of the all apps tree
 
 void ReleaseInactiveTheme()
 {
@@ -98,6 +102,8 @@ bool IsStartMenuThemeClass(LPCWSTR classList)
     return false;
 }
 
+bool IsHighContrastActive();
+
 bool IsStartMenuNscTree(HWND window)
 {
     WCHAR cls[64];
@@ -127,7 +133,8 @@ HTHEME OpenInactiveTheme(HWND window, LPCWSTR classList)
         return nullptr;
     LPCWSTR resolved = classList;
     const bool inMenu = IsInStartMenuWindow(window);
-    if (StrStrIW(classList, L"TreeView") && IsStartMenuNscTree(window))
+    const bool nsc = StrStrIW(classList, L"TreeView") && IsStartMenuNscTree(window);
+    if (nsc)
     {
         BOOL composited = FALSE;
         DwmIsCompositionEnabled(&composited);
@@ -139,7 +146,58 @@ HTHEME OpenInactiveTheme(HWND window, LPCWSTR classList)
         return nullptr;
     }
     // whole menu from the rt style, x64 still has win7 classes
-    return g_openThemeDataFromFile(reinterpret_cast<HANDLE>(g_localTheme), window, resolved, 0);
+    HTHEME t = g_openThemeDataFromFile(reinterpret_cast<HANDLE>(g_localTheme), window, resolved, 0);
+    if (nsc && t)
+        g_nscTheme = t;
+    return t;
+}
+
+// all apps tree: explorer sets white text on it but on some machines it gets lost until a folder is opened,
+// then the theme colour (black) comes through
+HRESULT WINAPI Hook_DrawThemeTextEx(HTHEME theme, HDC dc, int part, int state, LPCWSTR text, int cch,
+                                    DWORD flags, LPRECT rc, const DTTOPTS* opts)
+{
+    if (!theme || theme != g_nscTheme || part != 1 || (flags & DT_CALCRECT) ||
+        (opts && (opts->dwFlags & DTT_TEXTCOLOR) && opts->crText) || IsHighContrastActive())
+        return pOrigDrawThemeTextEx(theme, dc, part, state, text, cch, flags, rc, opts);
+    static volatile LONG s_n = 0;
+    if (InterlockedIncrement(&s_n) <= 3)
+        rt::Log(L"Start menu: all apps text came without a colour (flags 0x%X), drawn white",
+                opts ? opts->dwFlags : 0);
+    DTTOPTS o = {};
+    if (opts)
+        memcpy(&o, opts, opts->dwSize < sizeof(o) ? opts->dwSize : sizeof(o));
+    o.dwSize = sizeof(o);
+    o.dwFlags |= DTT_TEXTCOLOR;
+    o.crText = RGB(255, 255, 255);
+    return pOrigDrawThemeTextEx(theme, dc, part, state, text, cch, flags, rc, &o);
+}
+
+// same thing at the source, so it stays right for whatever else reads it
+BOOL CALLBACK FixNscTextColor(HWND h, LPARAM)
+{
+    if (!IsStartMenuNscTree(h))
+        return TRUE;
+    const COLORREF c = (COLORREF)SendMessageW(h, TVM_GETTEXTCOLOR, 0, 0);
+    if (c != RGB(255, 255, 255))
+    {
+        rt::Log(L"Start menu: all apps tree %p text colour was 0x%08X, set to white", h, c);
+        SendMessageW(h, TVM_SETTEXTCOLOR, 0, RGB(255, 255, 255));
+    }
+    return TRUE;
+}
+
+void FixNscTextColors()
+{
+    if (IsHighContrastActive())
+        return;
+    for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, L"DV2ControlHost", nullptr)) != nullptr;)
+    {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        if (pid == GetCurrentProcessId())
+            EnumChildWindows(h, FixNscTextColor, 0);
+    }
 }
 
 HTHEME WINAPI Hook_OpenThemeData(HWND window, LPCWSTR classList)
@@ -619,6 +677,7 @@ void BuildStartMenu(void* self)
 void RT_THISCALL Hook_DisplayStartMenu(void* self RT_EDX)
 {
     rt::Log(L"DisplayStartMenu: self=%p orig=%p", self, pOrigDisplayStartMenu);
+    FixNscTextColors();
     if (pOrigDisplayStartMenu)
         pOrigDisplayStartMenu(self RT_EDX_ARG);
 }
@@ -2259,6 +2318,8 @@ bool Feature_StartMenu_Init()
             Hook(p, (void*)Hook_OpenThemeData, (void**)&pOrigOpenThemeData);
         if (void* p = (void*)GetProcAddress(ux, "OpenThemeDataEx"))
             Hook(p, (void*)Hook_OpenThemeDataEx, (void**)&pOrigOpenThemeDataEx);
+        if (void* p = (void*)GetProcAddress(ux, "DrawThemeTextEx"))
+            Hook(p, (void*)Hook_DrawThemeTextEx, (void**)&pOrigDrawThemeTextEx);
     }
     LoadInactiveTheme(a.theme);
 
