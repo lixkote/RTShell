@@ -568,11 +568,13 @@ DWORD WINAPI SvcCtrl(DWORD ctrl, DWORD, LPVOID, LPVOID)
     return NO_ERROR;
 }
 
+bool g_earlyRun = false;  // --early, not the service
+
 struct InjectJob
 {
     DWORD pid;
     bool logon;
-    bool early;  // was running before the service
+    bool early;  // was running before us
 };
 
 LONGLONG ProcessAgeMs(DWORD pid)
@@ -774,8 +776,13 @@ DWORD WINAPI InjectWorker(LPVOID p)
     InjectJob job = *(InjectJob*)p;
     delete (InjectJob*)p;
     const std::wstring dll = HookDllPath();
-    if (job.early && !job.logon && ProcessAgeMs(job.pid) > 1500 && RestartLateExplorer(job.pid))
-        return 0;  // the scan picks up the new one
+    if (job.early && !job.logon)
+    {
+        if (ModuleLoadedIn(job.pid, kHookDll))
+            return 0;  // --early got it
+        if (ProcessAgeMs(job.pid) > 1500 && RestartLateExplorer(job.pid))
+            return 0;  // the scan picks up the new one
+    }
     // InjectDelayMs: wait this long before injecting a new explorer (default 0)
     DWORD delay = 0;
     rt::RegReadDword(HKEY_LOCAL_MACHINE, rt::kRTShellKey, L"InjectDelayMs", &delay);
@@ -802,8 +809,11 @@ DWORD WINAPI InjectWorker(LPVOID p)
             rt::Log(L"service: hooked %s pid=%lu", job.logon ? L"logonui" : L"explorer", job.pid);
             if (!job.logon)
                 GiveColorSection(job.pid);
-            Sleep(4000);
-            LogTargetModules(job.pid, L"4 s after injection");
+            if (!g_earlyRun)
+            {
+                Sleep(4000);
+                LogTargetModules(job.pid, L"4 s after injection");
+            }
             return 0;
         }
         Sleep(300);
@@ -848,23 +858,22 @@ void ScanShellProcesses(std::vector<std::pair<DWORD, bool>>& out, std::vector<BY
     }
 }
 
-void WINAPI SvcMain(DWORD, LPWSTR*)
-{
-    g_svcHandle = RegisterServiceCtrlHandlerExW(kServiceName, SvcCtrl, nullptr);
-    if (!g_svcHandle)
-        return;
-    g_svcStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    SetSvcState(SERVICE_RUNNING);
-    rt::EnableDebugPrivilege();
-    rt::Log(L"service: running (RTShell build %S %S)", __DATE__, __TIME__);
+// only one of service / --early scans at a time
+const wchar_t kScanMutex[] = L"Global\\RTShellScan";
 
+void ScanLoop(HANDLE stop)
+{
     std::vector<DWORD> handled;
     std::vector<std::pair<DWORD, bool>> now;
     std::vector<BYTE> buf;
+    std::vector<HANDLE> workers;
     bool first = true;
+    int n = 0;
     // 50ms, explorer gets hooked way before twinui/pearl, logonui before the user tile
-    while (WaitForSingleObject(g_svcStop, 50) == WAIT_TIMEOUT)
+    while (WaitForSingleObject(stop, 50) == WAIT_TIMEOUT)
     {
+        if (g_earlyRun && ++n % 10 == 0 && (ServiceRunning() || n > 20 * 180))
+            break;
         ScanShellProcesses(now, buf);
         std::vector<DWORD> keep;
         for (const auto& pr : now)
@@ -878,12 +887,70 @@ void WINAPI SvcMain(DWORD, LPWSTR*)
                 continue;
             HANDLE th = CreateThread(nullptr, 0, InjectWorker, new InjectJob{pr.first, pr.second, first},
                                      0, nullptr);
-            if (th)
+            if (th && g_earlyRun)
+                workers.push_back(th);
+            else if (th)
                 CloseHandle(th);
         }
         handled.swap(keep);
         first = false;
     }
+    for (HANDLE th : workers)
+    {
+        WaitForSingleObject(th, 15000);
+        CloseHandle(th);
+    }
+}
+
+// started by our dll in logonui. services can come up way later than explorer (autologon), this does their job
+// till then
+int EarlyRun()
+{
+    if (GetTickCount64() > 300000)
+        return 0;  // not booting anymore, lock screen or something
+    SC_HANDLE scm = nullptr;
+    for (int i = 0; i < 60 && !(scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)); i++)
+        Sleep(250);
+    SC_HANDLE s = scm ? OpenServiceW(scm, kServiceName, SERVICE_QUERY_CONFIG) : nullptr;
+    alignas(8) BYTE cfg[8192];
+    DWORD need = 0;
+    const bool on = s && QueryServiceConfigW(s, (QUERY_SERVICE_CONFIGW*)cfg, sizeof(cfg), &need) &&
+                    ((QUERY_SERVICE_CONFIGW*)cfg)->dwStartType == SERVICE_AUTO_START;
+    if (s)
+        CloseServiceHandle(s);
+    if (scm)
+        CloseServiceHandle(scm);
+    if (!on || ServiceRunning())
+        return 0;
+    HANDLE m = CreateMutexW(nullptr, FALSE, kScanMutex);
+    if (!m || WaitForSingleObject(m, 0) == WAIT_TIMEOUT)
+        return 0;
+    g_earlyRun = true;
+    rt::EnableDebugPrivilege();
+    rt::Log(L"early: running till the service is up");
+    HANDLE never = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    ScanLoop(never);
+    rt::Log(L"early: done");
+    ReleaseMutex(m);
+    return 0;
+}
+
+void WINAPI SvcMain(DWORD, LPWSTR*)
+{
+    g_svcHandle = RegisterServiceCtrlHandlerExW(kServiceName, SvcCtrl, nullptr);
+    if (!g_svcHandle)
+        return;
+    g_svcStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    SetSvcState(SERVICE_RUNNING);
+    rt::EnableDebugPrivilege();
+    rt::Log(L"service: running (RTShell build %S %S)", __DATE__, __TIME__);
+
+    // let --early finish what its doing
+    HANDLE m = CreateMutexW(nullptr, FALSE, kScanMutex);
+    HANDLE w[] = {g_svcStop, m};
+    if (m)
+        WaitForMultipleObjects(2, w, FALSE, 20000);
+    ScanLoop(g_svcStop);
     rt::Log(L"service: stopping");
     SetSvcState(SERVICE_STOPPED);
 }
@@ -1141,6 +1208,10 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     {
         SERVICE_TABLE_ENTRYW table[] = {{(LPWSTR)kServiceName, SvcMain}, {nullptr, nullptr}};
         StartServiceCtrlDispatcherW(table);
+    }
+    else if (HasArg(argc, argv, L"--early"))
+    {
+        rc = EarlyRun();
     }
     else if (HasArg(argc, argv, L"--uninstall"))
     {

@@ -7,6 +7,7 @@
 #include <objbase.h>
 #include <propidl.h>
 #include <propkeydef.h>
+#include <dwmapi.h>
 #include <string>
 #include <vector>
 #include <utility>
@@ -1147,6 +1148,86 @@ void RetargetView(TtsOptions* o, const wchar_t* what)
             asked > 0 ? L"" : L", default");
 }
 
+// the pane goes away when it loses activation. sometimes that gets lost (typing and clicking away quick) and it
+// hangs there over everything, so while its up check who has the focus and tell it again
+struct PaneFind
+{
+    HWND hwnd;
+};
+BOOL CALLBACK FindPaneProc(HWND h, LPARAM l)
+{
+    wchar_t c[64] = {};
+    GetClassNameW(h, c, 64);
+    DWORD cloaked = 0;
+    RECT r = {};
+    if (!IsWindowVisible(h) || lstrcmpW(c, L"Windows.UI.Core.CoreWindow") || !GetWindowRect(h, &r) || IsRectEmpty(&r) ||
+        (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked))
+        return TRUE;
+    ((PaneFind*)l)->hwnd = h;
+    return FALSE;
+}
+
+UINT_PTR g_paneTimer = 0;
+DWORD g_paneSince = 0, g_paneAwayAt = 0;
+int g_paneGone = 0, g_paneKicks = 0;
+
+bool IsElsewhere(HWND fg, HWND pane)
+{
+    DWORD pid = 0;
+    const DWORD tid = GetWindowThreadProcessId(fg, &pid);
+    if (fg == pane || tid == g_menuUiTid || InVisibleMenu(fg))
+        return false;
+    if (pid != GetCurrentProcessId())
+        return true;
+    // ours: only the desktop, folders and the taskbar, not context menus or other popups of the pane
+    wchar_t c[64] = {};
+    GetClassNameW(fg, c, 64);
+    for (const wchar_t* k : {L"Progman", L"WorkerW", L"CabinetWClass", L"Shell_TrayWnd"})
+        if (!lstrcmpW(c, k))
+            return true;
+    return false;
+}
+
+VOID CALLBACK PaneTimer(HWND, UINT, UINT_PTR, DWORD now)
+{
+    PaneFind f = {};
+    if (g_menuUiTid)
+        EnumThreadWindows(g_menuUiTid, FindPaneProc, (LPARAM)&f);
+    g_paneGone = f.hwnd ? 0 : g_paneGone + 1;
+    if (g_paneGone >= 8 || now - g_paneSince > 600000)
+    {
+        KillTimer(nullptr, g_paneTimer);
+        g_paneTimer = 0;
+        return;
+    }
+    const HWND fg = GetForegroundWindow();
+    if (!f.hwnd || !fg || !IsElsewhere(fg, f.hwnd))
+    {
+        g_paneAwayAt = 0;
+        return;
+    }
+    if (!g_paneAwayAt)
+        g_paneAwayAt = now ? now : 1;
+    if (now - g_paneAwayAt < 700 || g_paneKicks >= 3)
+        return;
+    g_paneAwayAt = now ? now : 1;
+    ++g_paneKicks;
+    wchar_t c[64] = {};
+    GetClassNameW(fg, c, 64);
+    rt::Log(L"search: pane %p still up but %p (%s) has the focus, deactivating it (%d)", f.hwnd, fg, c, g_paneKicks);
+    PostMessageW(f.hwnd, WM_ACTIVATE, WA_ACTIVE, 0);
+    PostMessageW(f.hwnd, WM_ACTIVATE, WA_INACTIVE, (LPARAM)fg);
+}
+
+void WatchPane()
+{
+    g_paneSince = GetTickCount();
+    g_paneAwayAt = 0;
+    g_paneGone = g_paneKicks = 0;
+    if (!g_paneTimer)
+        g_paneTimer = SetTimer(nullptr, 0, 250, PaneTimer);
+}
+
 #ifdef RTSHELL_X86
 HRESULT __stdcall Hook_TtsBegin2(void* self, TtsOptions* o)
 {
@@ -1161,6 +1242,8 @@ HRESULT __fastcall Hook_TtsBegin2(void* self, TtsOptions* o, void* r8, void* r9)
     const HRESULT hr = g_ttsBegin2Orig(self, o, r8, r9);
 #endif
     rt::Log(L"TypeToSearch: Begin -> hr=0x%08X", (unsigned)hr);
+    if (o && o->view == kStartMenuSearchView)
+        WatchPane();
     return hr;
 }
 
@@ -2165,21 +2248,49 @@ static void SaPut32(BYTE*& c, BYTE* target)
     c += 4;
 }
 
-// the 20237 one got the whole rt thing (kind 12, its template, text and group), it only needs the record type
+// 20237 looks up the row text itself and comes back empty, same as 9785, but this one wants a plain
+// CoTaskMem string
+using SysResString_t = HRESULT(*)(PCWSTR, PWSTR*);
+static SysResString_t g_sysResStringOrig;
+static HRESULT HookSysResString(PCWSTR key, PWSTR* out)
+{
+    const HRESULT hr = g_sysResStringOrig(key, out);
+    if (!key || !out || wcscmp(key, L"StartMenuSearch/ShowAllResultsFormat") || (SUCCEEDED(hr) && *out && **out))
+        return hr;
+    const std::wstring t = SaRowText(L"%1");
+    const size_t cb = (t.size() + 1) * sizeof(wchar_t);
+    PWSTR p = (PWSTR)CoTaskMemAlloc(cb);
+    if (!p)
+        return hr;
+    memcpy(p, t.c_str(), cb);
+    if (SUCCEEDED(hr) && *out)
+        CoTaskMemFree(*out);
+    *out = p;
+    static volatile LONG s_n;
+    if (InterlockedIncrement(&s_n) <= 3)
+        rt::Log(L"search: system ui row text lookup gave 0x%08X, filled in", (unsigned)hr);
+    return S_OK;
+}
+
+// the 20237 one got the whole rt thing (kind 12, its template and group), it only needs the record type and text
 static bool HookShowAllNative(HMODULE h)
 {
     BYTE* conv = rt::sig::FindOnly(h, "48895C24104C894C242048894C24085556574154415541564157488D6C248048");
     BYTE* local = rt::sig::FindOnly(h, "40534883EC7048C7442430FEFFFFFF488BD9836424200041B9080000004C8BC2488D542438488B09E8????????90448B");
     BYTE* pump = rt::sig::FindOnly(h, "488BC4554154415541564157488D68884881EC5001000048");
+    BYTE* text = rt::sig::FindOnly(h, "488BC4574883EC3048C740E8FEFFFFFF488958084889681848897020488BF2488BE9488322004883601000488B781048");
+    BYTE* hi = rt::sig::FindOnly(h, "40555356574154415541564157488D6C24E84881EC1801000048C745D8FEFFFF");
     static const BYTE kAt[] = {0x48, 0x8B, 0x81, 0x18, 0x03, 0x00, 0x00, 0x48, 0x83, 0xF8, 0x11};
     static const BYTE kTyped[] = {0x45, 0x38, 0xBC, 0x24, 0x4B, 0x04, 0x00, 0x00};
-    if (!conv || !local || !pump || memcmp(pump + 0x3C, kAt, sizeof(kAt)) || memcmp(pump + 0x167, kTyped, sizeof(kTyped)))
+    if (!conv || !local || !pump || !text || memcmp(pump + 0x3C, kAt, sizeof(kAt)) || memcmp(pump + 0x167, kTyped, sizeof(kTyped)))
         return false;
     g_saOff = {17, 0x318, 0x320, 0x450, 0x44B};
     const int hooks = (rt::Hook(conv, (void*)HookSaConv, (void**)&g_saConvOrig) ? 1 : 0) +
                       (rt::Hook(local, (void*)HookSaLocalNative, (void**)&g_saLocalOrig) ? 1 : 0) +
-                      (rt::Hook(pump, (void*)HookSaPump, (void**)&g_saPumpOrig) ? 1 : 0);
-    rt::Log(L"search: show all: system ui has its own row (%p), hooks %d/3", h, hooks);
+                      (rt::Hook(pump, (void*)HookSaPump, (void**)&g_saPumpOrig) ? 1 : 0) +
+                      (rt::Hook(text, (void*)HookSysResString, (void**)&g_sysResStringOrig) ? 1 : 0) +
+                      (hi && rt::Hook(hi, (void*)HookSaHi, (void**)&g_saHiOrig) ? 1 : 0);
+    rt::Log(L"search: show all: system ui has its own row (%p), hooks %d/5", h, hooks);
     return true;
 }
 

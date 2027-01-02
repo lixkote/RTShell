@@ -356,6 +356,36 @@ public:
 FilterFactory g_filterFactory;
 }  
 
+// logonui is there before explorer, our service not always
+static DWORD WINAPI StartEarlyAgent(LPVOID)
+{
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (_wcsicmp(PathFindFileNameW(path), L"logonui.exe") || GetTickCount64() > 300000)
+        return 0;
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)&StartEarlyAgent, &self);
+    GetModuleFileNameW(self, path, MAX_PATH);
+    PathRemoveFileSpecW(path);
+    PathAppendW(path, L"rtshell.exe");
+    wchar_t cmd[MAX_PATH + 16];
+    swprintf_s(cmd, L"\"%s\" --early", path);
+    STARTUPINFOW si = {sizeof(si)};
+    PROCESS_INFORMATION pi = {};
+    // has to outlive logonui
+    BOOL ok = CreateProcessW(path, cmd, nullptr, nullptr, FALSE, CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &si, &pi);
+    if (!ok)
+        ok = CreateProcessW(path, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi);
+    rt::Log(L"early agent started: %d (err %lu)", ok, ok ? 0 : GetLastError());
+    if (ok)
+    {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    return 0;
+}
+
 extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID riid, void** ppv)
 {
     if (!ppv)
@@ -364,6 +394,10 @@ extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID riid, void
     if (clsid != CLSID_RTShellLogonFilter)
         return CLASS_E_CLASSNOTAVAILABLE;
     EnsureInit();  // hook authui now, before logonui builds the account usertiles
+    static volatile LONG s_early = 0;
+    if (InterlockedCompareExchange(&s_early, 1, 0) == 0)
+        if (HANDLE t = CreateThread(nullptr, 0, StartEarlyAgent, nullptr, 0, nullptr))
+            CloseHandle(t);
     return g_filterFactory.QueryInterface(riid, ppv);
 }
 
