@@ -174,16 +174,18 @@ void RvaMap::LoadFromText(const char* text, size_t len)
 
 void RvaMap::LoadFromResources(HMODULE resourceModule)
 {
-    HRSRC rs = FindResourceW(resourceModule, L"RVAMAP", RT_RCDATA);
-    if (!rs)
-        return;
-    HGLOBAL hg = LoadResource(resourceModule, rs);
-    if (!hg)
-        return;
-    const DWORD size = SizeofResource(resourceModule, rs);
-    const char* data = reinterpret_cast<const char*>(LockResource(hg));
-    if (data && size)
-        LoadFromText(data, size);
+    // second one is for the 20xxx files, the guid decides which entries get used (x86 only has the first)
+    for (const wchar_t* name : {L"RVAMAP", L"RVAMAP20XXX"})
+    {
+        HRSRC rs = FindResourceW(resourceModule, name, RT_RCDATA);
+        HGLOBAL hg = rs ? LoadResource(resourceModule, rs) : nullptr;
+        if (!hg)
+            continue;
+        const DWORD size = SizeofResource(resourceModule, rs);
+        const char* data = reinterpret_cast<const char*>(LockResource(hg));
+        if (data && size)
+            LoadFromText(data, size);
+    }
 }
 
 bool ReadModuleCodeView(HMODULE module, std::wstring* guidBraces, uint32_t* age)

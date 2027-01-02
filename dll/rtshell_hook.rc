@@ -6,6 +6,7 @@
 RVAMAP RCDATA "rvamap-x86.txt"
 #else
 RVAMAP RCDATA "rvamap.txt"
+RVAMAP20XXX RCDATA "rvamap-20xxx.txt"
 #endif
 
 VS_VERSION_INFO VERSIONINFO

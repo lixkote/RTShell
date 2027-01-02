@@ -4,7 +4,7 @@ project(RTShell CXX C)
 # x64 (build.cmd) or x86 (build-x86.cmd), each with its own rva map
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(RTSHELL_ARCH x64)
-    set(RTSHELL_RVAMAP ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap.txt)
+    set(RTSHELL_RVAMAP ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap.txt ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap-20xxx.txt)
 elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(RTSHELL_ARCH x86)
     set(RTSHELL_RVAMAP ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap-x86.txt)

@@ -15,6 +15,7 @@ For all changes see: https://betawiki.net/wiki/Windows_8.1_build_9600.18009
 - Windows 8.1/Server 2012 R2 64-bit/32-bit
 - KB3138602, KB3184143, KB4054519 updates installed
 - Twinui.dll version 6.3.9600.18819 and explorer.exe version 6.3.9600.18460
+- Or the newer ones on 64-bit: twinui.dll 6.3.9600.20363, authui.dll 6.3.9600.20662
 
 ## Questions?
 Join my projects [Discord Server](https://discord.gg/rMwqmtktxC).

@@ -21,13 +21,27 @@ struct RequiredFile
     const wchar_t* name;
     bool inWindowsDir;  // explorer in %SystemRoot%, rest in System32
     const wchar_t* version;
+    const wchar_t* newer;  // 20xxx one, x64 only (no map for x86)
 };
-// same versions on x86 and x64
 const RequiredFile kRequiredFiles[] = {
-    {L"explorer.exe", true, L"6.3.9600.18460"},
-    {L"twinui.dll", false, L"6.3.9600.18819"},
-    {L"authui.dll", false, L"6.3.9600.18790"},
+    {L"explorer.exe", true, L"6.3.9600.18460", nullptr},
+    {L"twinui.dll", false, L"6.3.9600.18819", L"6.3.9600.20363"},
+    {L"authui.dll", false, L"6.3.9600.18790", L"6.3.9600.20662"},
 };
+
+const wchar_t* Newer(const RequiredFile& f)
+{
+#ifdef RTSHELL_X86
+    return nullptr;
+#else
+    return f.newer;
+#endif
+}
+
+std::wstring Versions(const RequiredFile& f)
+{
+    return Newer(f) ? std::wstring(f.version) + L" or " + Newer(f) : f.version;
+}
 
 // updates that bring those versions, just a hint now
 const wchar_t* const kHintUpdates = L"KB3138602, KB3184143 and KB4054519";
@@ -306,10 +320,10 @@ std::wstring MismatchText(const std::vector<FileVersionMismatch>& bad)
     text +=
         L"\r\nRTShell requires exactly these versions:\r\n";
     for (const RequiredFile& f : kRequiredFiles)
-        text += std::wstring(L"    ") + f.name + L"  " + f.version + L"\r\n";
+        text += std::wstring(L"    ") + f.name + L"  " + Versions(f) + L"\r\n";
     text += std::wstring(
         L"\r\nYour Windows 8.1 must be at the update level with these file versions. Uninstall "
-        L"the newer updates (released after 2020), make sure the earlier ones are installed (")
+        L"the updates that replaced them, make sure the earlier ones are installed (")
         + kHintUpdates + L"), restart and run the installer again.\r\n\r\n"
         L"Replacing the files manually is also possible, but not recommended, as it can break "
         L"your Windows installation.";
@@ -365,12 +379,12 @@ std::vector<FileVersionMismatch> RequiredFileVersionMismatches()
     {
         const std::wstring path = RequiredFilePath(f);
         const std::wstring found = rt::ModuleFileVersion(path.c_str());
-        const bool ok = found == f.version;
+        const bool ok = found == f.version || (Newer(f) && found == Newer(f));
         rt::Log(L"prereq: %s %s (required %s) %s", path.c_str(),
-                found.empty() ? L"<no version / not found>" : found.c_str(), f.version,
+                found.empty() ? L"<no version / not found>" : found.c_str(), Versions(f).c_str(),
                 ok ? L"OK" : L"MISMATCH");
         if (!ok)
-            bad.push_back({f.name, path, found, f.version});
+            bad.push_back({f.name, path, found, Versions(f)});
     }
     return bad;
 }
