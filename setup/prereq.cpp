@@ -21,7 +21,7 @@ struct RequiredFile
     const wchar_t* name;
     bool inWindowsDir;  // explorer in %SystemRoot%, rest in System32
     const wchar_t* version;
-    const wchar_t* newer;  // 20xxx one, x64 only (no map for x86)
+    const wchar_t* newer;  // 20xxx one
 };
 const RequiredFile kRequiredFiles[] = {
     {L"explorer.exe", true, L"6.3.9600.18460", nullptr},
@@ -29,18 +29,9 @@ const RequiredFile kRequiredFiles[] = {
     {L"authui.dll", false, L"6.3.9600.18790", L"6.3.9600.20662"},
 };
 
-const wchar_t* Newer(const RequiredFile& f)
-{
-#ifdef RTSHELL_X86
-    return nullptr;
-#else
-    return f.newer;
-#endif
-}
-
 std::wstring Versions(const RequiredFile& f)
 {
-    return Newer(f) ? std::wstring(f.version) + L" or " + Newer(f) : f.version;
+    return f.newer ? std::wstring(f.version) + L" or " + f.newer : f.version;
 }
 
 // updates that bring those versions, just a hint now
@@ -379,7 +370,7 @@ std::vector<FileVersionMismatch> RequiredFileVersionMismatches()
     {
         const std::wstring path = RequiredFilePath(f);
         const std::wstring found = rt::ModuleFileVersion(path.c_str());
-        const bool ok = found == f.version || (Newer(f) && found == Newer(f));
+        const bool ok = found == f.version || (f.newer && found == f.newer);
         rt::Log(L"prereq: %s %s (required %s) %s", path.c_str(),
                 found.empty() ? L"<no version / not found>" : found.c_str(), Versions(f).c_str(),
                 ok ? L"OK" : L"MISMATCH");
@@ -417,7 +408,7 @@ bool CheckInstallPrerequisites(HWND owner)
             rt::Log(L"prereq: 32-bit RTShell on 64-bit Windows");
             MessageBoxW(owner,
                         L"This is the 32-bit (x86) RTShell, but this PC runs 64-bit Windows.\r\n\r\n"
-                        L"Use the x64 RTShell setup (build.cmd, build\\Release) instead.",
+                        L"Use the x64 RTShell setup (build-64bit.cmd, build_64bit\\Release) instead.",
                         L"RTShell - wrong version", MB_OK | MB_ICONERROR);
             return false;
         }

@@ -4,6 +4,7 @@
 // rva map
 #ifdef RTSHELL_X86
 RVAMAP RCDATA "rvamap-x86.txt"
+RVAMAP20XXX RCDATA "rvamap-20xxx-x86.txt"
 #else
 RVAMAP RCDATA "rvamap.txt"
 RVAMAP20XXX RCDATA "rvamap-20xxx.txt"

@@ -25,12 +25,12 @@ cmake --preset vs2019-x86
 if errorlevel 1 goto :failed
 
 echo.
-echo [build] cmake --build build-x86 --config Release
-cmake --build build-x86 --config Release
+echo [build] cmake --build build_32bit --config Release
+cmake --build build_32bit --config Release
 if errorlevel 1 goto :failed
 
 echo.
-echo [build] OK - output in build-x86\Release
+echo [build] OK - output in build_32bit\Release
 set "RC=0"
 goto :end
 

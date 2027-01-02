@@ -174,7 +174,7 @@ void RvaMap::LoadFromText(const char* text, size_t len)
 
 void RvaMap::LoadFromResources(HMODULE resourceModule)
 {
-    // second one is for the 20xxx files, the guid decides which entries get used (x86 only has the first)
+    // second one is for the 20xxx files, the guid decides which entries get used
     for (const wchar_t* name : {L"RVAMAP", L"RVAMAP20XXX"})
     {
         HRSRC rs = FindResourceW(resourceModule, name, RT_RCDATA);

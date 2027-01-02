@@ -25,12 +25,12 @@ cmake --preset vs2019
 if errorlevel 1 goto :failed
 
 echo.
-echo [build] cmake --build build --config Release
-cmake --build build --config Release
+echo [build] cmake --build build_64bit --config Release
+cmake --build build_64bit --config Release
 if errorlevel 1 goto :failed
 
 echo.
-echo [build] OK - output in build\Release
+echo [build] OK - output in build_64bit\Release
 set "RC=0"
 goto :end
 

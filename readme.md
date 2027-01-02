@@ -15,7 +15,7 @@ For all changes see: https://betawiki.net/wiki/Windows_8.1_build_9600.18009
 - Windows 8.1/Server 2012 R2 64-bit/32-bit
 - KB3138602, KB3184143, KB4054519 updates installed
 - Twinui.dll version 6.3.9600.18819 and explorer.exe version 6.3.9600.18460
-- Or the newer ones on 64-bit: twinui.dll 6.3.9600.20363, authui.dll 6.3.9600.20662
+- Or the newer ones: twinui.dll 6.3.9600.20363, authui.dll 6.3.9600.20662
 
 ## Questions?
 Join my projects [Discord Server](https://discord.gg/rMwqmtktxC).
@@ -24,7 +24,7 @@ Join my projects [Discord Server](https://discord.gg/rMwqmtktxC).
 You'll need 
 - vs2019 (community will do)
 1. Clone the repo
-2. Run build.cmd
+2. Run build-64bit.cmd or build-32bit.cmd
 3. Done
 
 ## Installation:

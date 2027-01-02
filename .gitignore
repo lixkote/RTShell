@@ -1,6 +1,8 @@
 # build stuff
 /build/
 build/
+build_64bit/
+build_32bit/
 build-ninja/
 out/
 .vs/

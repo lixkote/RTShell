@@ -7,14 +7,14 @@
       "displayName": "VS2019 x64",
       "generator": "Visual Studio 16 2019",
       "architecture": "x64",
-      "binaryDir": "${sourceDir}/build"
+      "binaryDir": "${sourceDir}/build_64bit"
     },
     {
       "name": "vs2019-x86",
       "displayName": "VS2019 x86",
       "generator": "Visual Studio 16 2019",
       "architecture": "Win32",
-      "binaryDir": "${sourceDir}/build-x86"
+      "binaryDir": "${sourceDir}/build_32bit"
     }
   ]
 }

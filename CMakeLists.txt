@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
 project(RTShell CXX C)
 
-# x64 (build.cmd) or x86 (build-x86.cmd), each with its own rva map
+# x64 (build-64bit.cmd) or x86 (build-32bit.cmd), each with its own rva maps
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(RTSHELL_ARCH x64)
     set(RTSHELL_RVAMAP ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap.txt ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap-20xxx.txt)
 elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(RTSHELL_ARCH x86)
-    set(RTSHELL_RVAMAP ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap-x86.txt)
+    set(RTSHELL_RVAMAP ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap-x86.txt ${CMAKE_CURRENT_SOURCE_DIR}/dll/rvamap-20xxx-x86.txt)
     # x86 build, the .rc picks rvamap-x86.txt
     add_compile_definitions(RTSHELL_X86=1)
 else()
