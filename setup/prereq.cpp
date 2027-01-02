@@ -1,7 +1,8 @@
-// 8.1 only + exact explorer/twinui/authui versions or the rva map doesnt fit
+// 8.1 only + explorer/twinui/authui versions the rva map fits
 
 #include "setup/setup.h"
 #include "common/rt_common.h"
+#include "sig/sig.h"
 
 #include <windows.h>
 #include <string>
@@ -21,17 +22,32 @@ struct RequiredFile
     const wchar_t* name;
     bool inWindowsDir;  // explorer in %SystemRoot%, rest in System32
     const wchar_t* version;
-    const wchar_t* newer;  // 20xxx one
+    bool newer;  // 20xxx ones can work too
 };
 const RequiredFile kRequiredFiles[] = {
-    {L"explorer.exe", true, L"6.3.9600.18460", nullptr},
-    {L"twinui.dll", false, L"6.3.9600.18819", L"6.3.9600.20363"},
-    {L"authui.dll", false, L"6.3.9600.18790", L"6.3.9600.20662"},
+    {L"explorer.exe", true, L"6.3.9600.18460", false},
+    {L"twinui.dll", false, L"6.3.9600.18819", true},
+    {L"authui.dll", false, L"6.3.9600.18790", true},
 };
 
 std::wstring Versions(const RequiredFile& f)
 {
-    return f.newer ? std::wstring(f.version) + L" or " + f.newer : f.version;
+    return std::wstring(f.version) + (f.newer ? L" or 20xxx versions since RTShell 2.8" : L"");
+}
+
+// any 20xxx where everything from the map can be found
+bool NewerFits(const RequiredFile& f, const std::wstring& path, const std::wstring& found)
+{
+    if (!f.newer || found.size() != 14 || found.compare(0, 10, L"6.3.9600.2") != 0)
+        return false;
+    HMODULE h = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!h)
+        return false;
+    rt::sig::RvaMap map;
+    map.LoadFromResources(GetModuleHandleW(nullptr));
+    const bool ok = map.Fits((HMODULE)((ULONG_PTR)h & ~(ULONG_PTR)3), f.name);  // low bits = flags
+    FreeLibrary(h);
+    return ok;
 }
 
 // updates that bring those versions, just a hint now
@@ -149,10 +165,10 @@ INT_PTR CALLBACK MismatchDlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lPara
         auto* data = (MismatchDlgData*)lParam;
         const Ctl ctls[] = {
             {L"STATIC", L"", SS_ICON, IDC_PRQ_ICON, {10, 10, 30, 30}},
-            {L"STATIC", data->text.c_str(), SS_LEFT | SS_NOPREFIX, IDC_PRQ_TEXT, {40, 10, 310, 176}},
+            {L"STATIC", data->text.c_str(), SS_LEFT | SS_NOPREFIX, IDC_PRQ_TEXT, {40, 10, 310, 200}},
             {L"BUTTON", L"Skip version check...", BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP,
-             IDC_PRQ_SKIP, {10, 186, 130, 200}},
-            {L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, {260, 186, 310, 200}},
+             IDC_PRQ_SKIP, {10, 210, 130, 224}},
+            {L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, {260, 210, 310, 224}},
         };
         CreateControls(dlg, ctls, ARRAYSIZE(ctls));
         SetWarningIcon(dlg);
@@ -307,9 +323,10 @@ std::wstring MismatchText(const std::vector<FileVersionMismatch>& bad)
         L"it was made for:\r\n\r\n";
     for (const FileVersionMismatch& m : bad)
         text += L"    \x2022  " + m.name + L":  required " + m.required + L",  this PC has " +
-                (m.found.empty() ? std::wstring(L"(not found)") : m.found) + L"\r\n";
+                (m.found.empty() ? std::wstring(L"(not found)") : m.found) +
+                (m.unknown20xxx ? L" (this 20xxx one doesn't fit)" : L"") + L"\r\n";
     text +=
-        L"\r\nRTShell requires exactly these versions:\r\n";
+        L"\r\nRTShell requires these versions:\r\n";
     for (const RequiredFile& f : kRequiredFiles)
         text += std::wstring(L"    ") + f.name + L"  " + Versions(f) + L"\r\n";
     text += std::wstring(
@@ -325,7 +342,7 @@ bool AskToSkipVersionCheck(HWND owner, const std::vector<FileVersionMismatch>& b
 {
     MismatchDlgData data;
     data.text = MismatchText(bad);
-    std::vector<WORD> t1 = BuildTemplate(L"RTShell - unsupported file versions", 320, 208);
+    std::vector<WORD> t1 = BuildTemplate(L"RTShell - unsupported file versions", 320, 232);
     std::vector<WORD> t2 = BuildTemplate(L"RTShell - skip version check?", 320, 192);
     for (;;)
     {
@@ -370,12 +387,13 @@ std::vector<FileVersionMismatch> RequiredFileVersionMismatches()
     {
         const std::wstring path = RequiredFilePath(f);
         const std::wstring found = rt::ModuleFileVersion(path.c_str());
-        const bool ok = found == f.version || (f.newer && found == f.newer);
+        const bool ok = found == f.version || NewerFits(f, path, found);
         rt::Log(L"prereq: %s %s (required %s) %s", path.c_str(),
                 found.empty() ? L"<no version / not found>" : found.c_str(), Versions(f).c_str(),
                 ok ? L"OK" : L"MISMATCH");
         if (!ok)
-            bad.push_back({f.name, path, found, Versions(f)});
+            bad.push_back({f.name, path, found, Versions(f),
+                           f.newer && found.compare(0, 10, L"6.3.9600.2") == 0});
     }
     return bad;
 }

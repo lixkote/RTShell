@@ -27,7 +27,8 @@ uint8_t* FollowRipRel(uint8_t* operandAt, int instrEnd);
 // RSDS guid+age of a loaded module, false if none
 bool ReadModuleCodeView(HMODULE module, std::wstring* guidBraces, uint32_t* age);
 
-// <module> <guid> <age> <name> <rva-hex>, matched by RSDS guid
+// <module> <guid> <age> <name> <rva-hex> [pattern], matched by RSDS guid
+// unknown 20xxx builds get found with the patterns
 class RvaMap
 {
 public:
@@ -35,6 +36,9 @@ public:
     void LoadFromText(const char* text, size_t len);
 
     uint8_t* Resolve(HMODULE module, const wchar_t* moduleName, const char* logicalName) const;
+
+    // true = everything for this module is there (guid known or all patterns hit)
+    bool Fits(HMODULE module, const wchar_t* moduleName) const;
 
 private:
     struct Entry
@@ -44,8 +48,19 @@ private:
         uint32_t age;
         std::string name;
         uint32_t rva;
+        std::string pattern;
     };
-    std::vector<Entry> m_entries;
+    struct Learned
+    {
+        std::wstring module;
+        std::wstring guid;
+        bool complete;
+    };
+    bool Learn(HMODULE module, const wchar_t* moduleName, const std::wstring& guid, bool any) const;
+
+    mutable std::vector<Entry> m_entries;
+    mutable std::vector<Learned> m_learned;
+    mutable SRWLOCK m_lock = SRWLOCK_INIT;
 };
 
 struct Target

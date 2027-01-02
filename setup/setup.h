@@ -73,6 +73,7 @@ struct FileVersionMismatch
     std::wstring path;
     std::wstring found;  // empty if missing
     std::wstring required;
+    bool unknown20xxx;
 };
 std::vector<FileVersionMismatch> RequiredFileVersionMismatches();  // empty = all good
 // wrong os = no. wrong versions = explain + skip option with a 10s countdown

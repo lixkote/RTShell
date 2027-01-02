@@ -6,6 +6,15 @@
 // main icon
 1 ICON "..\\res\\RTShell.ico"
 
+// rva maps, to check if a 20xxx file fits
+#ifdef RTSHELL_X86
+RVAMAP RCDATA "..\\dll\\rvamap-x86.txt"
+RVAMAP20XXX RCDATA "..\\dll\\rvamap-20xxx-x86.txt"
+#else
+RVAMAP RCDATA "..\\dll\\rvamap.txt"
+RVAMAP20XXX RCDATA "..\\dll\\rvamap-20xxx.txt"
+#endif
+
 // left wizard banner
 BANNER RCDATA "..\\res\\banner.png"
 

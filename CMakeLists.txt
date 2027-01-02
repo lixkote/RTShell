@@ -111,7 +111,7 @@ target_link_libraries(rtshell_hook PRIVATE rtcommon minhook
 target_include_directories(rtshell_hook PRIVATE ${minhook_SOURCE_DIR}/include)
 set_target_properties(rtshell_hook PROPERTIES OUTPUT_NAME "rtshell_hook")
 # rebuild the .rc when the rva map / menu layout changes
-set_source_files_properties(dll/rtshell_hook.rc PROPERTIES
+set_source_files_properties(dll/rtshell_hook.rc setup/setup.rc setup/stub.rc PROPERTIES
     OBJECT_DEPENDS "${RTSHELL_RVAMAP}")
 
 # agent / injector
