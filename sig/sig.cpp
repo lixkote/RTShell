@@ -5,6 +5,7 @@
 #include <string>
 #include <sstream>
 #include <cwctype>
+#include <algorithm>
 
 namespace rt::sig
 {
@@ -232,8 +233,13 @@ bool ReadModuleCodeView(HMODULE module, std::wstring* guidBraces, uint32_t* age)
 }
 
 // one hit or nothing, two hits = no idea which one
-static uint8_t* FindOnly(const std::vector<CodeRange>& ranges, const Pattern& p)
+uint8_t* FindOnly(HMODULE module, const char* ida)
 {
+    // ** = operand with the address, the rest is the function itself
+    std::string text = ida;
+    const size_t op = text.find('*');
+    std::replace(text.begin(), text.end(), '*', '?');
+    const Pattern p = Parse(text.c_str());
     const size_t n = p.bytes.size();
     size_t a = 0;  // 4 known bytes to look for first, way faster
     while (a + 4 <= n && !(p.mask[a] && p.mask[a + 1] && p.mask[a + 2] && p.mask[a + 3]))
@@ -244,7 +250,7 @@ static uint8_t* FindOnly(const std::vector<CodeRange>& ranges, const Pattern& p)
     memcpy(&key, &p.bytes[a], 4);
 
     uint8_t* only = nullptr;
-    for (const CodeRange& r : ranges)
+    for (const CodeRange& r : ExecutableRanges(module))
     {
         if ((size_t)(r.end - r.begin) < n)
             continue;
@@ -262,28 +268,17 @@ static uint8_t* FindOnly(const std::vector<CodeRange>& ranges, const Pattern& p)
             only = cur;
         }
     }
-    return only;
-}
-
-// from the modules own resource, GetFileVersionInfo would go through our LoadLibrary hook
-static bool Is20xxx(HMODULE module)
-{
-    HRSRC rs = FindResourceW(module, MAKEINTRESOURCEW(VS_VERSION_INFO), (LPCWSTR)RT_VERSION);
-    HGLOBAL hg = rs ? LoadResource(module, rs) : nullptr;
-    const BYTE* d = hg ? (const BYTE*)LockResource(hg) : nullptr;
-    const DWORD size = d ? SizeofResource(module, rs) : 0;
-    for (DWORD i = 0; i + sizeof(VS_FIXEDFILEINFO) <= size; i += 4)
-    {
-        auto fi = reinterpret_cast<const VS_FIXEDFILEINFO*>(d + i);
-        if (fi->dwSignature == VS_FFI_SIGNATURE)
-            return fi->dwFileVersionMS == MAKELONG(3, 6) && HIWORD(fi->dwFileVersionLS) == 9600 &&
-                   LOWORD(fi->dwFileVersionLS) >= 20000;
-    }
-    return false;
+    if (!only || op == std::string::npos)
+        return only;
+#ifdef RTSHELL_X86
+    return *reinterpret_cast<uint8_t**>(only + op / 2);
+#else
+    return FollowRipRel(only + op / 2, 4);
+#endif
 }
 
 // unknown guid: find everything once, before any hooks change the code, and keep it under that guid
-bool RvaMap::Learn(HMODULE module, const wchar_t* moduleName, const std::wstring& guid, bool any) const
+bool RvaMap::Learn(HMODULE module, const wchar_t* moduleName, const std::wstring& guid) const
 {
     auto state = [&](bool* complete) {
         for (const auto& l : m_learned)
@@ -306,50 +301,43 @@ bool RvaMap::Learn(HMODULE module, const wchar_t* moduleName, const std::wstring
     ReleaseSRWLockShared(&m_lock);
     if (known)
         return complete;
-    if (!any && !Is20xxx(module))
-        return false;
 
     AcquireSRWLockExclusive(&m_lock);
     if (!state(&complete))
     {
-        const auto ranges = ExecutableRanges(module);
         std::vector<Entry> found;
-        unsigned total = 0;
+        std::vector<std::string> names;
         for (const auto& e : m_entries)
+            if (!e.pattern.empty() && _wcsicmp(e.module.c_str(), moduleName) == 0 &&
+                std::find(names.begin(), names.end(), e.name) == names.end())
+                names.push_back(e.name);
+        for (const auto& name : names)
         {
-            if (e.pattern.empty() || _wcsicmp(e.module.c_str(), moduleName) != 0)
-                continue;
-            ++total;
-            // ** = operand with the address, the rest is the function itself
-            std::string text = e.pattern;
-            const size_t op = text.find('*');
-            for (char& c : text)
-                if (c == '*')
-                    c = '?';
-            uint8_t* hit = FindOnly(ranges, Parse(text.c_str()));
-            if (hit && op != std::string::npos)
+            // some have more than one pattern, compiler cut them differently in some builds
+            uint8_t* hit = nullptr;
+            bool clash = false;
+            for (const auto& e : m_entries)
             {
-                uint8_t* at = hit + op / 2;
-#ifdef RTSHELL_X86
-                hit = *reinterpret_cast<uint8_t**>(at);
-#else
-                hit = FollowRipRel(at, 4);
-#endif
+                if (e.pattern.empty() || e.name != name || _wcsicmp(e.module.c_str(), moduleName) != 0)
+                    continue;
+                uint8_t* h = FindOnly(module, e.pattern.c_str());
+                if (h && hit && h != hit)
+                    clash = true;
+                if (h)
+                    hit = h;
             }
-            if (!hit)
+            if (!hit || clash)
             {
-                rt::Log(L"[sig] %S not found by pattern in %s %s", e.name.c_str(), moduleName, guid.c_str());
+                rt::Log(L"[sig] %S not found by pattern in %s %s", name.c_str(), moduleName, guid.c_str());
                 continue;
             }
-            Entry n = e;
-            n.guid = guid;
-            n.rva = (uint32_t)(hit - reinterpret_cast<uint8_t*>(module));
-            n.pattern.clear();
-            found.push_back(std::move(n));
+            found.push_back({moduleName, guid, 0, name, (uint32_t)(hit - reinterpret_cast<uint8_t*>(module)), ""});
         }
+        const size_t total = names.size();
         complete = total && found.size() == total;
-        rt::Log(L"[sig] %s %s isnt in the map, patterns found %u/%u", moduleName, guid.c_str(),
-                (unsigned)found.size(), total);
+        if (total)
+            rt::Log(L"[sig] %s %s isnt in the map, patterns found %u/%u", moduleName, guid.c_str(),
+                    (unsigned)found.size(), (unsigned)total);
         m_entries.insert(m_entries.end(), found.begin(), found.end());
         m_learned.push_back({moduleName, guid, complete});
     }
@@ -360,7 +348,7 @@ bool RvaMap::Learn(HMODULE module, const wchar_t* moduleName, const std::wstring
 bool RvaMap::Fits(HMODULE module, const wchar_t* moduleName) const
 {
     std::wstring guid;
-    return ReadModuleCodeView(module, &guid, nullptr) && Learn(module, moduleName, guid, true);
+    return ReadModuleCodeView(module, &guid, nullptr) && Learn(module, moduleName, guid);
 }
 
 uint8_t* RvaMap::Resolve(HMODULE module, const wchar_t* moduleName, const char* logicalName) const
@@ -369,7 +357,7 @@ uint8_t* RvaMap::Resolve(HMODULE module, const wchar_t* moduleName, const char* 
     uint32_t age = 0;
     if (!ReadModuleCodeView(module, &guid, &age))
         return nullptr;
-    Learn(module, moduleName, guid, false);
+    Learn(module, moduleName, guid);
 
     uint8_t* hit = nullptr;
     AcquireSRWLockShared(&m_lock);

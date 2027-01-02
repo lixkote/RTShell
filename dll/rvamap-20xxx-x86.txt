@@ -1,5 +1,5 @@
 # x86 20xxx (esu) files, same deal as rvamap-20xxx.txt
-# last column is how to find it in other 20xxx builds, ?? = anything, ** = address of the thing
+# last column is how to find it in other builds, ?? = anything, ** = address of the thing
 authui.dll {E5D56AE0-875B-4445-A40E-F8A4C172BCBF} 2 CreateWicImageTile 25EDE 8BFF558BEC81EC30020000A1????????33C58945FC8B4508
 authui.dll {E5D56AE0-875B-4445-A40E-F8A4C172BCBF} 2 ConvertWICBitmapToHBITMAP 26239 8BFF558BEC5151538B5D108D4DFC5657FF750833FF893BE8
 authui.dll {E5D56AE0-875B-4445-A40E-F8A4C172BCBF} 2 CLogonUsertileElement::Configure 7D616 8BFF558BEC5151A1????????33C58945FC8B4508538BD98B

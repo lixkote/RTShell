@@ -65,15 +65,13 @@ std::wstring DefaultInstallDir();  // %ProgramFiles%\RTShell
 // install log + restart offer (service hooks explorer/logonui at start so they need a restart)
 void FinishInstall(HWND owner, const std::wstring& log);
 
-// 8.1 / 2012 R2 only, with the explorer/twinui/authui versions the rva map was made from
+// 8.1 / 2012 R2 only, with explorer/twinui/authui the rva map fits
 bool IsWindows81(std::wstring* detected = nullptr);  // e.g. Windows 10 Pro (10.0.19045)
 struct FileVersionMismatch
 {
     std::wstring name;
     std::wstring path;
     std::wstring found;  // empty if missing
-    std::wstring required;
-    bool unknown20xxx;
 };
 std::vector<FileVersionMismatch> RequiredFileVersionMismatches();  // empty = all good
 // wrong os = no. wrong versions = explain + skip option with a 10s countdown

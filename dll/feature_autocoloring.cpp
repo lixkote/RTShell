@@ -496,15 +496,16 @@ bool Hook_ColorAllowed(const DWORD* pref)
 void HookColorGate()
 {
 #ifndef RTSHELL_X86
-    BYTE* ux = (BYTE*)GetModuleHandleW(L"uxtheme.dll");
-    static const BYTE kSig[] = {0xFF, 0xF3, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0x48, 0x8D, 0x4C, 0x24, 0x38, 0xFF, 0x15};
-    if (!ux || memcmp(ux + 0x25B88, kSig, sizeof(kSig)))
+    HMODULE ux = GetModuleHandleW(L"uxtheme.dll");
+    BYTE* check = ux ? rt::sig::FindOnly(ux, "FFF34883EC20488BD9488D4C2438FF15????????33D285C00F88????????"
+                                             "395424380F85????????B2018AC24883C4205BC3") : nullptr;
+    if (!check)
     {
-        rt::Log(L"ColorSync: uxtheme colour check not the 18835 one, left alone");
+        rt::Log(L"ColorSync: uxtheme colour check not found, left alone");
         return;
     }
     rt::Log(L"ColorSync: uxtheme genuine colour check hook ok=%d",
-            rt::Hook(ux + 0x25B88, (void*)Hook_ColorAllowed, (void**)&g_colorAllowedOrig) ? 1 : 0);
+            rt::Hook(check, (void*)Hook_ColorAllowed, (void**)&g_colorAllowedOrig) ? 1 : 0);
 #else
     rt::Log(L"ColorSync: uxtheme colour check not done for x86");
 #endif

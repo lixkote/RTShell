@@ -5,6 +5,7 @@
 #include "sig/sig.h"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <string>
 #include <vector>
 
@@ -22,24 +23,16 @@ struct RequiredFile
     const wchar_t* name;
     bool inWindowsDir;  // explorer in %SystemRoot%, rest in System32
     const wchar_t* version;
-    bool newer;  // 20xxx ones can work too
 };
 const RequiredFile kRequiredFiles[] = {
-    {L"explorer.exe", true, L"6.3.9600.18460", false},
-    {L"twinui.dll", false, L"6.3.9600.18819", true},
-    {L"authui.dll", false, L"6.3.9600.18790", true},
+    {L"explorer.exe", true, L"6.3.9600.18460"},
+    {L"twinui.dll", false, L"6.3.9600.18819"},
+    {L"authui.dll", false, L"6.3.9600.18790"},
 };
 
-std::wstring Versions(const RequiredFile& f)
+// guid in the map or everything can be found in it
+bool MapFits(const RequiredFile& f, const std::wstring& path)
 {
-    return std::wstring(f.version) + (f.newer ? L" or 20xxx versions since RTShell 2.8" : L"");
-}
-
-// any 20xxx where everything from the map can be found
-bool NewerFits(const RequiredFile& f, const std::wstring& path, const std::wstring& found)
-{
-    if (!f.newer || found.size() != 14 || found.compare(0, 10, L"6.3.9600.2") != 0)
-        return false;
     HMODULE h = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
     if (!h)
         return false;
@@ -50,7 +43,9 @@ bool NewerFits(const RequiredFile& f, const std::wstring& path, const std::wstri
     return ok;
 }
 
-// updates that bring those versions, just a hint now
+const wchar_t* const kIssuesUrl = L"https://github.com/lixkote/RTShell/issues";
+
+// updates that bring the supported versions
 const wchar_t* const kHintUpdates = L"KB3138602, KB3184143 and KB4054519";
 
 // RtlGetVersion so win10/11 cant pretend to be 6.3
@@ -93,6 +88,7 @@ enum
     IDC_PRQ_SKIP = 202,
     IDC_PRQ_COUNTDOWN = 203,
     IDC_PRQ_UNDERSTAND = 204,
+    IDC_PRQ_ISSUES = 205,
 };
 
 const UINT_PTR kCountdownTimer = 1;
@@ -165,10 +161,12 @@ INT_PTR CALLBACK MismatchDlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lPara
         auto* data = (MismatchDlgData*)lParam;
         const Ctl ctls[] = {
             {L"STATIC", L"", SS_ICON, IDC_PRQ_ICON, {10, 10, 30, 30}},
-            {L"STATIC", data->text.c_str(), SS_LEFT | SS_NOPREFIX, IDC_PRQ_TEXT, {40, 10, 310, 200}},
+            {L"STATIC", data->text.c_str(), SS_LEFT | SS_NOPREFIX, IDC_PRQ_TEXT, {40, 10, 310, 130}},
             {L"BUTTON", L"Skip version check...", BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP,
-             IDC_PRQ_SKIP, {10, 210, 130, 224}},
-            {L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, {260, 210, 310, 224}},
+             IDC_PRQ_SKIP, {10, 140, 110, 154}},
+            {L"BUTTON", L"Open GitHub issues", BS_PUSHBUTTON | WS_TABSTOP, IDC_PRQ_ISSUES,
+             {116, 140, 216, 154}},
+            {L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, {260, 140, 310, 154}},
         };
         CreateControls(dlg, ctls, ARRAYSIZE(ctls));
         SetWarningIcon(dlg);
@@ -179,6 +177,9 @@ INT_PTR CALLBACK MismatchDlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lPara
     case WM_COMMAND:
         switch (LOWORD(wParam))
         {
+        case IDC_PRQ_ISSUES:
+            ShellExecuteW(dlg, L"open", kIssuesUrl, nullptr, nullptr, SW_SHOWNORMAL);
+            return TRUE;
         case IDC_PRQ_SKIP:
             EndDialog(dlg, IDC_PRQ_SKIP);
             return TRUE;
@@ -225,8 +226,8 @@ INT_PTR CALLBACK SkipDlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
             {L"STATIC",
              L"You are about to install RTShell on Windows files it was not made for.\r\n\r\n"
              L"RTShell locates the code it hooks in explorer.exe, twinui.dll and authui.dll "
-             L"using an offset map that only matches the exact versions listed before. With "
-             L"other versions:\r\n\r\n"
+             L"using an offset map that doesn't match all of your files. With such "
+             L"versions:\r\n\r\n"
              L"  \x2022  some or most features may not work (Start menu, search, user "
              L"pictures...)\r\n"
              L"  \x2022  Explorer or the sign-in screen may freeze or crash\r\n"
@@ -318,23 +319,12 @@ INT_PTR CALLBACK SkipDlgProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
 std::wstring MismatchText(const std::vector<FileVersionMismatch>& bad)
 {
-    std::wstring text =
-        L"RTShell cannot be installed on this PC because these files are not the versions "
-        L"it was made for:\r\n\r\n";
+    std::wstring text = L"The versions of these files on this PC may not be supported by RTShell:\r\n\r\n";
     for (const FileVersionMismatch& m : bad)
-        text += L"    \x2022  " + m.name + L":  required " + m.required + L",  this PC has " +
-                (m.found.empty() ? std::wstring(L"(not found)") : m.found) +
-                (m.unknown20xxx ? L" (this 20xxx one doesn't fit)" : L"") + L"\r\n";
-    text +=
-        L"\r\nRTShell requires these versions:\r\n";
-    for (const RequiredFile& f : kRequiredFiles)
-        text += std::wstring(L"    ") + f.name + L"  " + Versions(f) + L"\r\n";
-    text += std::wstring(
-        L"\r\nYour Windows 8.1 must be at the update level with these file versions. Uninstall "
-        L"the updates that replaced them, make sure the earlier ones are installed (")
-        + kHintUpdates + L"), restart and run the installer again.\r\n\r\n"
-        L"Replacing the files manually is also possible, but not recommended, as it can break "
-        L"your Windows installation.";
+        text += L"    \x2022  " + m.path + L"  " + (m.found.empty() ? std::wstring(L"(not found)") : m.found) + L"\r\n";
+    text += std::wstring(L"\r\nTo get them supported, put these files in a zip and send them in an issue on GitHub:\r\n") +
+            kIssuesUrl + L"\r\n\r\nIf your Windows 8.1 isn't fully updated, install " + kHintUpdates +
+            L" first, restart and run the installer again.";
     return text;
 }
 
@@ -342,7 +332,7 @@ bool AskToSkipVersionCheck(HWND owner, const std::vector<FileVersionMismatch>& b
 {
     MismatchDlgData data;
     data.text = MismatchText(bad);
-    std::vector<WORD> t1 = BuildTemplate(L"RTShell - unsupported file versions", 320, 232);
+    std::vector<WORD> t1 = BuildTemplate(L"RTShell - unsupported file versions", 320, 162);
     std::vector<WORD> t2 = BuildTemplate(L"RTShell - skip version check?", 320, 192);
     for (;;)
     {
@@ -387,13 +377,12 @@ std::vector<FileVersionMismatch> RequiredFileVersionMismatches()
     {
         const std::wstring path = RequiredFilePath(f);
         const std::wstring found = rt::ModuleFileVersion(path.c_str());
-        const bool ok = found == f.version || NewerFits(f, path, found);
-        rt::Log(L"prereq: %s %s (required %s) %s", path.c_str(),
-                found.empty() ? L"<no version / not found>" : found.c_str(), Versions(f).c_str(),
+        const bool ok = found == f.version || MapFits(f, path);
+        rt::Log(L"prereq: %s %s %s", path.c_str(),
+                found.empty() ? L"<no version / not found>" : found.c_str(),
                 ok ? L"OK" : L"MISMATCH");
         if (!ok)
-            bad.push_back({f.name, path, found, Versions(f),
-                           f.newer && found.compare(0, 10, L"6.3.9600.2") == 0});
+            bad.push_back({f.name, path, found});
     }
     return bad;
 }

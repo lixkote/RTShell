@@ -1,6 +1,6 @@
 # 20xxx (esu) files, no symbols for these. found by comparing the code with the 18819 / 18790 ones
 # explorer.exe is still 18460 there so its in rvamap.txt
-# last column is how to find it in other 20xxx builds, ?? = anything, ** = address of the thing
+# last column is how to find it in other builds, ?? = anything, ** = address of the thing
 twinui.dll {5A49AA34-69FD-416D-9117-AB21F295AD4B} 2 CImmersiveUpdateNotificationDialog::ShowNotification 42BB80 48895C240855488BEC4883EC70488D4D18E8????????8BD8
 twinui.dll {5A49AA34-69FD-416D-9117-AB21F295AD4B} 2 CImmersiveUpdateNotificationDialog::_s_OpenSystemKBKey 42C26C 48895C2410488974241848897C242055488BEC4883EC5048832100488BFA488B
 twinui.dll {5A49AA34-69FD-416D-9117-AB21F295AD4B} 2 CImmersiveUpdateNotificationDialog::_s_LoadRegistryResourceString 42BFD0 FFF35556574156B8B0100000E8????????482BE0488B05??
@@ -52,3 +52,55 @@ twinui.dll {5A49AA34-69FD-416D-9117-AB21F295AD4B} 2 ChangeEditModeEventType 659D
 authui.dll {1A149998-031D-4C2B-8E42-FEA5706B0643} 2 CreateWicImageTile 19E88 FFF5535657415441564157488DAC2480FEFFFF4881EC80020000488B05????????4833C4488985700100004D8BF88BF2
 authui.dll {1A149998-031D-4C2B-8E42-FEA5706B0643} 2 ConvertWICBitmapToHBITMAP 1A1C8 48895C241048896C2420565741564883EC40498320004D8B
 authui.dll {1A149998-031D-4C2B-8E42-FEA5706B0643} 2 CLogonUsertileElement::Configure 7DCAC 48895C2408488974241048897C241841564883EC20488BF9
+# twinui 19750 + authui 20055
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveUpdateNotificationDialog::ShowNotification 432830
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveUpdateNotificationDialog::_s_OpenSystemKBKey 432F1C
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveUpdateNotificationDialog::_s_LoadRegistryResourceString 432C80
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveUpdateNotificationDialog::_s_LogToastActionResult 432D80
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CreateWicImageTile B1DF0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 ConvertWICBitmapToHBITMAP B18B4
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 UserTileFlyout::_SetUserTileImage 482424
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveColor::GetColor 318E8
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CPearlResourceManager::_s_LoadOptionallyColorizedImage AC1E0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CAnimatedPearlContentVisual::_RepaintInternal 35F8
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CPearlResourceManager::_UpdateLayerVisibility AC180
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveLauncher::ShowStartView 2D7A0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CHostElement::Create 7EA74
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLiveTileDataProvider::SubscribeToTiles D5040
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CImmersiveSystemTile::_Initialize 7BCC0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CSystemTileElement::AdjustNameBaselineLinespacing 7C504
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLauncherSettings::GetScaleFactorForPart 7A64
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 g_launcherSettings 65F628
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 UserTile::OnPropertyChanged 284B0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 UserTile::s_UserTileChangeCallback 5C40C0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::OnHostVisibleChanged 27770
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLiveTileDataProvider::UpdateTile B88D0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLiveTileDataProvider::UpdateTileForTickle 48CA70
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLiveTileDataProvider::ThawTickleTile 48CA40
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLiveTileDataProvider::GetNextTickleNotificationState 2CE240
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::TickleTile 45C2F0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::OnAutoAnimateTiles 45A7B0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::AreAnimatableTilesPresent 2BAA0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTickle::OnAutoAnimateTiles 46E720
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTickle::SetGridTileAnimationFlags 27928
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTickle::_IsAnimatableTile 2AD20
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileItem::IsTickleEnabledForCurrentSize F6F90
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileSubscriptionMap::GetItemFromString F709C
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLiveTileDataProvider::SetResourceSelectors 71320
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CSwitchModeView::UpdatePearlInfo 3D20
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CSwitchList::_PositionWindow 2374E8
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CSwitchList::IsTaskbarVisible 58FB80
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CLauncherSwitchListItem::SetDesktopPearlProperties 59A9A0
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CPressAndHoldGestureProvider::_SendChangeEditModeEvent 5EF18C
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileSelectionBehavior::GestureDetected 153900 FFF34883EC20E9????????CC4883C4205BC3
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileSelectionBehavior::_OnKeyboardEvent 3D140
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileSelectionBehavior::_ChangeSelection 49E378
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileSelectionBehavior::_FireContextMenuEvent 49E450
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::_ChangeSelectionState 35668
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::_ShowCommandBarForSelectedItems 45F3C8
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::_OnInvokeCommandBar 45E660
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 CTileView::InvokeContextMenuAsync 45A37C
+twinui.dll {44290194-227B-4667-ACAC-9335A8E77CFD} 2 ChangeEditModeEventType 662D08
+authui.dll {5287D001-CBE7-460A-A164-CEB3032CA0C7} 2 CreateWicImageTile 2D9F8
+authui.dll {5287D001-CBE7-460A-A164-CEB3032CA0C7} 2 ConvertWICBitmapToHBITMAP 2DD38
+authui.dll {5287D001-CBE7-460A-A164-CEB3032CA0C7} 2 CLogonUsertileElement::Configure 7DCEC

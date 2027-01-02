@@ -63,7 +63,7 @@ twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTileView::OnAutoAnimateTile
 twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTileView::AreAnimatableTilesPresent 14B60
 twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTickle::OnAutoAnimateTiles 4610B0
 twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTickle::SetGridTileAnimationFlags B224C
-twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTickle::_IsAnimatableTile 14310
+twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTickle::_IsAnimatableTile 14310 FFF553574155488D6C24C14881EC88000000488B05????????48
 twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CTileItem::IsTickleEnabledForCurrentSize 4B8F0
 twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CImmersiveUpdateNotificationDialog::ShowNotification 425000
 twinui.dll {98FBBB27-6AB0-4214-85EB-17BF6A2E74F3} 2 CImmersiveUpdateNotificationDialog::_s_OpenSystemKBKey 4256EC

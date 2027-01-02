@@ -69,7 +69,7 @@ twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CSwitchList::_PositionWindow
 twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CSwitchList::IsTaskbarVisible 48AAE0
 twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CLauncherSwitchListItem::SetDesktopPearlProperties 493750
 twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CPressAndHoldGestureProvider::_SendChangeEditModeEvent 4DA586
-twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CTileSelectionBehavior::GestureDetected 180BA0
+twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CTileSelectionBehavior::GestureDetected 180BA0 8BFF558BEC8B4D08568B7528C6060080792C000F85????????5E
 twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CTileSelectionBehavior::_OnKeyboardEvent 20D2D6
 twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CTileSelectionBehavior::_ChangeSelection 3C2DE8
 twinui.dll {FA8E21F1-3300-486B-A97D-06577327A97C} 2 CTileSelectionBehavior::_FireContextMenuEvent 3C2E96
